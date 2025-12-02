@@ -273,8 +273,9 @@ def get_embedding(text: str) -> Optional[List[float]]:
             input=[text],
         )
         return resp.data[0].embedding
-    except Exception:
-        # 如果 embedding 调用失败，就返回 None，不阻塞主流程
+    except Exception as e:
+        # 打到 Hugging Face 的 log，方便你在 Space Logs 里看
+        print(f"[Embedding error] {repr(e)}")
         return None
 
 
