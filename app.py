@@ -19,9 +19,33 @@ from clare_core import (
     chat_with_clare,
     export_conversation,
     generate_quiz_from_history,
+    get_empty_input_prompt,
     summarize_conversation,
 )
 
+def respond(
+    message,
+    chat_history,
+    course_outline,
+    weaknesses,
+    cognitive_state,
+    model_name_val,
+    language_pref_val,
+    learning_mode_val,
+    doc_type_val,
+):
+    # 先根据 Auto / English / 中文 决定本轮用什么语言
+    resolved_lang = detect_language(message or "", language_pref_val)
+
+    # ---------- 空输入防护 ----------
+    if not message or not message.strip():
+        # 不更新弱项和认知状态，只给一个友好提示
+        empty_msg = get_empty_input_prompt(resolved_lang)
+        new_history = chat_history + [("", empty_msg)]
+        status_text = render_session_status(learning_mode_val, weaknesses or [], cognitive_state)
+        # 清空输入框，更新聊天记录 & 状态栏，其余状态不变
+        return "", new_history, weaknesses, cognitive_state, status_text
+        
 
 with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant") as demo:
     gr.Markdown(
