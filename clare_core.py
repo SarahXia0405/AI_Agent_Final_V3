@@ -553,28 +553,30 @@ def chat_with_clare(
     weaknesses: Optional[List[str]],
     cognitive_state: Optional[Dict[str, int]],
 ) -> Tuple[str, List[Tuple[str, str]]]:
-    try:
-        messages = build_messages(
-            user_message=message,
-            history=history,
-            language_preference=language_preference,
-            learning_mode=learning_mode,
-            doc_type=doc_type,
-            course_outline=course_outline,
-            weaknesses=weaknesses,
-            cognitive_state=cognitive_state,
-        )
-        response = client.chat.completions.create(
-            model=model_name or DEFAULT_MODEL,
-            messages=messages,
-            temperature=0.5,
-        )
-        answer = response.choices[0].message.content
-    except Exception as e:
-        answer = f"⚠️ Error talking to the model: {e}"
+    # 构建 messages
+    messages = build_messages(
+        user_message=message,
+        history=history,
+        language_preference=language_preference,
+        learning_mode=learning_mode,
+        doc_type=doc_type,
+        course_outline=course_outline,
+        weaknesses=weaknesses,
+        cognitive_state=cognitive_state,
+    )
+
+    # 统一安全调用
+    answer = safe_chat_completion(
+        model_name=model_name,
+        messages=messages,
+        lang=language_preference,
+        op="chat",
+        temperature=0.5,
+    )
 
     history = history + [(message, answer)]
     return answer, history
+
 
 
 # ---------- 导出对话为 Markdown ----------
@@ -665,16 +667,13 @@ def generate_quiz_from_history(
             }
         )
 
-    try:
-        response = client.chat.completions.create(
-            model=model_name or DEFAULT_MODEL,
-            messages=messages,
-            temperature=0.5,
-        )
-        quiz_text = response.choices[0].message.content
-    except Exception as e:
-        quiz_text = f"⚠️ Error generating quiz: {e}"
-
+    quiz_text = safe_chat_completion(
+        model_name=model_name,
+        messages=messages,
+        lang=language_preference,
+        op="quiz",
+        temperature=0.5,
+    )
     return quiz_text
 
 
@@ -738,14 +737,11 @@ def summarize_conversation(
             }
         )
 
-    try:
-        response = client.chat.completions.create(
-            model=model_name or DEFAULT_MODEL,
-            messages=messages,
-            temperature=0.4,
-        )
-        summary_text = response.choices[0].message.content
-    except Exception as e:
-        summary_text = f"⚠️ Error generating summary: {e}"
-
+    summary_text = safe_chat_completion(
+        model_name=model_name,
+        messages=messages,
+        lang=language_preference,
+        op="summary",
+        temperature=0.4,
+    )
     return summary_text
