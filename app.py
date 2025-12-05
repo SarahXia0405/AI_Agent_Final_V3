@@ -10,7 +10,6 @@ from config import (
     DOC_TYPES,
 )
 from clare_core import (
-    parse_syllabus_docx,
     update_weaknesses_from_message,
     update_cognitive_state_from_message,
     render_session_status,
@@ -26,6 +25,8 @@ from rag_engine import (
     build_rag_chunks_from_file,
     retrieve_relevant_chunks,
 )
+from syllabus_utils import extract_course_topics_from_file
+
 
 with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant") as demo:
     gr.Markdown(
@@ -61,8 +62,8 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant") as demo:
     # 课程文件上传
     with gr.Row():
         syllabus_file = gr.File(
-            label="Upload course file (.docx)",
-            file_types=[".docx"],
+            label="Upload course file (.docx / .pdf)",
+            file_types=[".docx", ".pdf"],   # 支持 docx + pdf
         )
         doc_type = gr.Dropdown(
             choices=DOC_TYPES,
@@ -78,26 +79,16 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant") as demo:
 
     # 上传 syllabus 时更新课程大纲 + RAG chunks
     def update_course_and_rag(file, doc_type_val):
-        # 更新课程大纲（保持原有逻辑）
-        if file is None:
-            topics = DEFAULT_COURSE_TOPICS
-        else:
-            if doc_type_val == "Syllabus":
-                try:
-                    file_path = file.name
-                    if file_path.lower().endswith(".docx"):
-                        topics = parse_syllabus_docx(file_path)
-                    else:
-                        topics = DEFAULT_COURSE_TOPICS
-                except Exception:
-                    topics = DEFAULT_COURSE_TOPICS
-            else:
-                topics = DEFAULT_COURSE_TOPICS
-
-        # 构建 RAG chunks
+        """
+        上传文件时：
+        - 如果 doc_type 是 Syllabus，就尝试从文件中解析课程大纲（支持 docx / pdf）；
+        - 否则使用默认大纲；
+        - 同时无论 doc_type 为何，都用文件内容构建一次 RAG chunks。
+        """
+        topics = extract_course_topics_from_file(file, doc_type_val)
         rag_chunks = build_rag_chunks_from_file(file, doc_type_val)
-
         return topics, rag_chunks
+
 
     syllabus_file.change(
         fn=update_course_and_rag,
