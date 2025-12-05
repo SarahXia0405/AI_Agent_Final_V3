@@ -32,7 +32,7 @@ from syllabus_utils import extract_course_topics_from_file
 
 HANBRIDGE_LOGO_PATH = "hanbridge_logo.png"
 CLARE_LOGO_PATH = "clare_mascot.png"
-CLARE_RUN_PATH = "Clare_Run.png"  # 预留：比如可用于 Memory Line 动画
+CLARE_RUN_PATH = "Clare_Run.png"  
 
 
 # ================== CSS（只控制 User Guide 样式） ==================
@@ -252,33 +252,38 @@ with gr.Blocks(
     css=USER_GUIDE_CSS,
 ) as demo:
     # 顶部品牌区：左 Hanbridge logo + 文案，中间标题，右 Clare 小火苗（保持你原来的结构）
-    with gr.Row():
-        with gr.Column(scale=1):
-            gr.Image(
-                value=HANBRIDGE_LOGO_PATH,
-                show_label=False,
-                interactive=False,
-                height=80,
-            )
-        with gr.Column(scale=6):
-            gr.Markdown(
-                """
-                <div style="display:flex;flex-direction:column;gap:4px;">
-                  <div style="font-size:2.0rem;font-weight:700;">Hanbridge University</div>
-                  <div style="font-size:1.3rem;font-weight:600;">Clare – AI Teaching Assistant</div>
-                  <div style="font-size:0.95rem;color:#555;">
-                    English UI · Supports both English &amp; Chinese questions
-                  </div>
+
+    with gr.Column(scale=6):
+        # ---------- Header using Markdown + <img> ----------
+        gr.Markdown(
+            f"""
+            <div style="display:flex;align-items:center;gap:20px; padding:8px 0;">
+                
+                <!-- Clare Mascot -->
+                <img src="file/{CLARE_LOGO_PATH}" style="height:70px;">
+        
+                <!-- Text Block -->
+                <div style="display:flex;flex-direction:column;">
+                    <div style="font-size:28px;font-weight:700; line-height:1.2;">
+                        Clare
+                    </div>
+                    <div style="font-size:18px;font-weight:500; line-height:1.2;">
+                        Your Personalized AI Tutor
+                    </div>
+                    <div style="font-size:14px;color:#666;">
+                        Personalized guidance, review, and intelligent reinforcement – designed for how you learn.
+                    </div>
                 </div>
-                """,
-            )
-        with gr.Column(scale=1, min_width=80):
-            gr.Image(
-                value=CLARE_LOGO_PATH,
-                show_label=False,
-                interactive=False,
-                height=80,
-            )
+        
+                <!-- Right-side Hanbridge Logo -->
+                <div style="margin-left:auto;">
+                    <img src="file/{HANBRIDGE_LOGO_PATH}" style="height:60px;">
+                </div>
+        
+            </div>
+            """
+        )
+
 
     # 简短说明
     gr.Markdown(
