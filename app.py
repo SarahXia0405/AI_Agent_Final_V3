@@ -93,7 +93,7 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
         f"""
         <div class="header-container">
             <div style="display:flex; align-items:center; gap: 20px;">
-                <img src="{CLARE_LOGO_PATH}" style="height: 75px; object-fit: contain;">
+                <img src="file=clare_mascot.png" style="height: 75px; object-fit: contain;">
                 <div style="display:flex; flex-direction:column;">
                     <div style="font-size: 32px; font-weight: 800; line-height: 1.1; color: #000;">
                         Clare
