@@ -1,5 +1,4 @@
 # app.py
-
 from typing import List, Dict, Tuple, Optional
 
 import gradio as gr
@@ -33,7 +32,42 @@ from syllabus_utils import extract_course_topics_from_file
 
 HANBRIDGE_LOGO_PATH = "hanbridge_logo.png"
 CLARE_LOGO_PATH = "clare_mascot.png"
-CLARE_RUN_PATH = "Clare_Run.png"  # 预留：可用于 Memory Line 上的小 Clare 动画
+CLARE_RUN_PATH = "Clare_Run.png"  # 预留：比如可用于 Memory Line 动画
+
+
+# ================== CSS（只控制 User Guide 样式） ==================
+
+USER_GUIDE_CSS = """
+#user-guide-panel h2 {
+  font-size: 1rem;
+  margin-bottom: 0.35rem;
+}
+#user-guide-panel h3 {
+  font-size: 0.9rem;
+  margin-bottom: 0.25rem;
+}
+#user-guide-panel p,
+#user-guide-panel li {
+  font-size: 0.8rem;
+}
+
+/* 左侧 User Guide 链接按钮 → 蓝色小链接风格 */
+#user-guide-links button {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px 0 !important;
+  margin: 1px 0 !important;
+  text-align: left !important;
+  color: #004a99 !important;
+  text-decoration: underline;
+  font-size: 0.8rem;
+}
+#user-guide-links button:hover {
+  background: transparent !important;
+  color: #002b66 !important;
+}
+"""
 
 
 # ========= Clare User Guide Content =========
@@ -215,12 +249,13 @@ def get_user_guide_section(section_key: str) -> str:
 
 with gr.Blocks(
     title="Clare – Hanbridge AI Teaching Assistant",
+    css=USER_GUIDE_CSS,
 ) as demo:
-    # 顶部品牌区：左 Hanbridge logo，中间标题，右 Clare 小火苗
+    # 顶部品牌区：左 Hanbridge logo + 文案，中间标题，右 Clare 小火苗（保持你原来的结构）
     with gr.Row():
         with gr.Column(scale=1):
             gr.Image(
-                value=CLARE_LOGO_PATH,
+                value=HANBRIDGE_LOGO_PATH,
                 show_label=False,
                 interactive=False,
                 height=80,
@@ -229,17 +264,17 @@ with gr.Blocks(
             gr.Markdown(
                 """
                 <div style="display:flex;flex-direction:column;gap:4px;">
-                  <div style="font-size:2.2rem;font-weight:700;">Clare</div>
-                  <div style="font-size:1.2rem;font-weight:500;">Your Personalized AI Tutor</div>
+                  <div style="font-size:2.0rem;font-weight:700;">Hanbridge University</div>
+                  <div style="font-size:1.3rem;font-weight:600;">Clare – AI Teaching Assistant</div>
                   <div style="font-size:0.95rem;color:#555;">
-                    Personalized guidance, review, and intelligent reinforcement – designed for how you learn.
+                    English UI · Supports both English &amp; Chinese questions
                   </div>
                 </div>
                 """,
             )
         with gr.Column(scale=1, min_width=80):
             gr.Image(
-                value=HANBRIDGE_LOGO_PATH,
+                value=CLARE_LOGO_PATH,
                 show_label=False,
                 interactive=False,
                 height=80,
@@ -250,7 +285,7 @@ with gr.Blocks(
         """
 - Ask in **English** → Clare answers in English.  
 - Ask in **Chinese** → Clare can answer in Chinese.  
-- Use different **Learning Modes** to change Clare's teaching style.  
+- Use different **learning modes** to change Clare's teaching style.  
 - Optionally upload your **course syllabus / slides / literature (.docx / .pdf / .pptx)** so Clare stays aligned with your course.
         """
     )
@@ -353,12 +388,12 @@ with gr.Blocks(
 
     with gr.Accordion("User Guide", open=False):
         with gr.Row():
-            # 左侧“蓝色链接列表”（之后可以通过 CSS 把 Button 改成蓝色文字样式）
-            with gr.Column(scale=1, min_width=180):
+            # 左侧“蓝色链接列表”
+            with gr.Column(scale=1, min_width=180, elem_id="user-guide-links"):
                 ug_getting_started = gr.Button("Getting started", variant="secondary")
                 ug_mode_def = gr.Button("Mode Definition", variant="secondary")
                 ug_how_works = gr.Button("How Clare Works", variant="secondary")
-                ug_memory_line = gr.Button("What is Memory Line", variant="secondary")
+                ug_memory_line = gr.Button("What is Memory line", variant="secondary")
                 ug_learning_progress = gr.Button("Learning Progress Report", variant="secondary")
                 ug_how_files = gr.Button("How Clare Uses Your Files", variant="secondary")
                 ug_micro_quiz = gr.Button("Micro-Quiz", variant="secondary")
