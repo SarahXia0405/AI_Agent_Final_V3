@@ -563,8 +563,17 @@ def build_messages(
     messages.append({"role": "user", "content": user_message})
     return messages
 
+# 装饰器
+@traceable(
+    run_type="chain",
+    name="chat_with_clare",
+    metadata={
+        "learning_mode": lambda *args, **kwargs: kwargs.get("learning_mode"),
+        "language_preference": lambda *args, **kwargs: kwargs.get("language_preference"),
+        "doc_type": lambda *args, **kwargs: kwargs.get("doc_type"),
+    },
+)
 
-@traceable(run_type="chain", name="chat_with_clare")
 def chat_with_clare(
     message: str,
     history: List[Tuple[str, str]],
