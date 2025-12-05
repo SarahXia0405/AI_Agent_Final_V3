@@ -31,7 +31,7 @@ from syllabus_utils import extract_course_topics_from_file
 HANBRIDGE_LOGO_PATH = "hanbridge_logo.png"
 CLARE_LOGO_PATH = "clare_mascot.png" 
 CLARE_RUN_PATH = "Clare_Run.png"
-CLARE_READING_PATH = "clare_reading.png" # 请确保上传了这张图片
+CLARE_READING_PATH = "Clare_reading.png" # 请确保上传了这张图片
 
 # ================== Base64 Helper ==================
 def image_to_base64(image_path):
