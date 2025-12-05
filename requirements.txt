@@ -6,3 +6,4 @@ langsmith>=0.1.0
 langchain-core
 langchain-openai
 pypdf
+python-docx
