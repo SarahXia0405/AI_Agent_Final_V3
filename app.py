@@ -1,6 +1,6 @@
-# app.py
-from typing import List, Dict, Tuple, Optional
 import gradio as gr
+import os
+from typing import List, Dict, Tuple, Optional
 
 from config import (
     DEFAULT_MODEL,
@@ -27,9 +27,10 @@ from rag_engine import (
 from syllabus_utils import extract_course_topics_from_file
 
 # ================== Assets (图片路径配置) ==================
+# 确保文件名与你上传到 Hugging Face Space 的文件名完全一致（区分大小写）
 HANBRIDGE_LOGO_PATH = "hanbridge_logo.png"
-CLARE_LOGO_PATH = "clare_mascot.png"
-CLARE_RUN_PATH = "Clare_Run.png"  # 已取消注释
+CLARE_LOGO_PATH = "clare_mascot.png"  # 注意看截图里是 clare_mascot.png (小写c)
+CLARE_RUN_PATH = "Clare_Run.png"      # 截图里是 Clare_Run.png (大写C)
 
 # ================== CSS (样式调整) ==================
 CUSTOM_CSS = """
@@ -58,7 +59,7 @@ CUSTOM_CSS = """
     padding: 12px;
     border-radius: 8px;
     background-color: #f9fafb;
-    height: 100%; /* 填满高度 */
+    height: 100%; 
 }
 """
 
@@ -81,7 +82,8 @@ def get_user_guide_section(section_key: str) -> str:
 
 # ================== Gradio App ==================
 
-with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS) as demo:
+# 【关键修改点】：添加 allowed_paths=["."] 以允许读取当前目录下的图片文件
+with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS, allowed_paths=["."]) as demo:
     
     # 状态变量
     course_outline_state = gr.State(DEFAULT_COURSE_TOPICS)
@@ -90,7 +92,6 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
     rag_chunks_state = gr.State([]) 
 
     # ============ 1. 顶部 Header (全宽布局) ============
-    # 包含 CLARE_LOGO_PATH (左) 和 HANBRIDGE_LOGO_PATH (右)
     gr.HTML(
         f"""
         <div class="header-container">
@@ -122,7 +123,6 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
         
         # ============ [左侧] 控制面板 Sidebar ============
         with gr.Column(scale=1, min_width=200):
-            # Reset 按钮
             clear_btn = gr.Button("Reset Conversation", variant="stop")
             
             gr.Markdown("### Model Settings")
@@ -196,10 +196,8 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
                         </div>
                         """
                     )
-                    # 真实的 Review 按钮放在 HTML 下方
+                    # Review 按钮放在 HTML 下方
                     review_btn = gr.Button("Review Now", size="sm", variant="primary")
-                    
-                    # 隐藏的 Session Status 用于逻辑传递
                     session_status = gr.Markdown(visible=False)
 
             # --- Chat Interface ---
@@ -231,7 +229,6 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
         # ============ [右侧] 功能栏 Right Sidebar ============
         with gr.Column(scale=1, min_width=180):
             gr.Markdown("### Actions")
-            
             export_btn = gr.Button("Export Conversation", size="sm")
             quiz_btn = gr.Button("Let's Try (Micro-Quiz)", size="sm")
             summary_btn = gr.Button("Summarization", size="sm")
@@ -246,7 +243,6 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
 
     # ================== Logic Bindings ==================
 
-    # 1. File Upload Logic
     def update_course_and_rag(file, doc_type_val):
         topics = extract_course_topics_from_file(file, doc_type_val)
         rag_chunks = build_rag_chunks_from_file(file, doc_type_val)
@@ -259,7 +255,6 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
         outputs=[course_outline_state, rag_chunks_state, session_status],
     )
 
-    # 2. Chat Logic
     def respond(message, chat_history, course_outline, weaknesses, cognitive_state, rag_chunks, model, lang, mode, doc_type_val):
         resolved_lang = detect_language(message or "", lang)
         
@@ -292,7 +287,6 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
         [user_input, chatbot, weakness_state, cognitive_state_state, session_status]
     )
 
-    # 3. Action Buttons Logic
     def on_export(chat_history, course_outline, mode, weaknesses, cognitive_state):
         return export_conversation(chat_history, course_outline, mode, weaknesses, cognitive_state)
 
@@ -320,7 +314,6 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
         [result_display]
     )
 
-    # 4. Reset Logic
     def clear_all():
         empty_state = {"confusion": 0, "mastery": 0}
         default_status = render_session_status("Concept Explainer", [], empty_state)
@@ -333,7 +326,6 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
         queue=False
     )
     
-    # 5. User Guide Logic
     def show_guide(section):
         return get_user_guide_section(section)
 
