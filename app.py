@@ -1,45 +1,4 @@
-Hugging Face's logo
-Hugging Face
-Models
-Datasets
-Spaces
-Community
-Docs
-Pricing
 
-
-Spaces:
-SarahXia0405
-/
-hanbridge-clare-assistant-v2
-
-
-like
-0
-
-App
-Files
-Community
-Settings
-hanbridge-clare-assistant-v2
-/
-app.py
-
-SarahXia0405's picture
-SarahXia0405
-Update app.py
-6e97a5c
-verified
-7 minutes ago
-raw
-
-Copy download link
-history
-blame
-edit
-delete
-
-14.8 kB
 # app.py
 from typing import List, Dict, Tuple, Optional
 import gradio as gr
