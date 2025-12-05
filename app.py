@@ -28,16 +28,49 @@ from rag_engine import (
 from syllabus_utils import extract_course_topics_from_file
 
 
-with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant") as demo:
+HANBRIDGE_LOGO_PATH = "hanbridge_logo.png"
+CLARE_LOGO_PATH = "clare_mascot.png"
+
+
+with gr.Blocks(
+    title="Clare – Hanbridge AI Teaching Assistant",
+) as demo:
+    # 顶部品牌区：左 Hanbridge logo + 文案，中间标题，右 Clare 小火苗
+    with gr.Row():
+        with gr.Column(scale=1):
+            gr.Image(
+                value=HANBRIDGE_LOGO_PATH,
+                show_label=False,
+                interactive=False,
+                height=80,
+            )
+        with gr.Column(scale=6):
+            gr.Markdown(
+                """
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <div style="font-size:2.0rem;font-weight:700;">Hanbridge University</div>
+                  <div style="font-size:1.3rem;font-weight:600;">Clare – AI Teaching Assistant</div>
+                  <div style="font-size:0.95rem;color:#555;">
+                    English UI · Supports both English &amp; Chinese questions
+                  </div>
+                </div>
+                """,
+            )
+        with gr.Column(scale=1, min_width=80):
+            gr.Image(
+                value=CLARE_LOGO_PATH,
+                show_label=False,
+                interactive=False,
+                height=80,
+            )
+
+    # 简短说明
     gr.Markdown(
         """
-        # 🎓 Clare – AI Teaching Assistant  
-        **Hanbridge University** · English UI · Supports both English & Chinese questions.
-
-        - Ask in English → Clare answers in English.  
-        - Ask in Chinese → Clare can answer in Chinese.  
+        - Ask in **English** → Clare answers in English.  
+        - Ask in **Chinese** → Clare can answer in Chinese.  
         - Use different **learning modes** to change Clare's teaching style.  
-        - Optionally upload your **course syllabus / slides / literature (.docx)** so Clare stays aligned with your course.
+        - Optionally upload your **course syllabus / slides / literature (.docx / .pdf / .pptx)** so Clare stays aligned with your course.
         """
     )
 
@@ -63,7 +96,7 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant") as demo:
     with gr.Row():
         syllabus_file = gr.File(
             label="Upload course file (.docx / .pdf / .pptx)",
-            file_types=[".docx", ".pdf", ".pptx"],   # 支持 docx + pdf + pptx
+            file_types=[".docx", ".pdf", ".pptx"],
         )
         doc_type = gr.Dropdown(
             choices=DOC_TYPES,
@@ -89,7 +122,6 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant") as demo:
         rag_chunks = build_rag_chunks_from_file(file, doc_type_val)
         return topics, rag_chunks
 
-
     syllabus_file.change(
         fn=update_course_and_rag,
         inputs=[syllabus_file, doc_type],
@@ -101,9 +133,14 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant") as demo:
         chatbot = gr.Chatbot(
             label="Clare Chat",
             height=450,
+            avatar_images=(None, CLARE_LOGO_PATH),  # 用户默认头像，助教用小火苗
         )
         session_status = gr.Markdown(
-            value=render_session_status("Concept Explainer", [], {"confusion": 0, "mastery": 0}),
+            value=render_session_status(
+                "Concept Explainer",
+                [],
+                {"confusion": 0, "mastery": 0},
+            ),
             label="Session status",
         )
 
@@ -151,7 +188,11 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant") as demo:
         if not message or not message.strip():
             empty_msg = get_empty_input_prompt(resolved_lang)
             new_history = chat_history + [("", empty_msg)]
-            status_text = render_session_status(learning_mode_val, weaknesses or [], cognitive_state)
+            status_text = render_session_status(
+                learning_mode_val,
+                weaknesses or [],
+                cognitive_state,
+            )
             return "", new_history, weaknesses, cognitive_state, status_text
 
         # 3) 更新弱项 & 认知状态
@@ -181,7 +222,11 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant") as demo:
                 answer = prefix_en + past_a
 
             new_history = chat_history + [(message, answer)]
-            status_text = render_session_status(learning_mode_val, weaknesses, cognitive_state)
+            status_text = render_session_status(
+                learning_mode_val,
+                weaknesses,
+                cognitive_state,
+            )
             return "", new_history, weaknesses, cognitive_state, status_text
 
         # 5) RAG：基于上传文档做检索
@@ -208,14 +253,18 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant") as demo:
                 prefix = "（本次回答参考了你上传的课程文档内容。）\n\n"
             else:
                 prefix = "(This answer used excerpts from your uploaded course document.)\n\n"
-    
+
             tagged_answer = prefix + answer
             # 更新最后一条记录里的 assistant 内容
             if new_history:
                 new_history[-1] = (message, tagged_answer)
             answer = tagged_answer
-    
-        status_text = render_session_status(learning_mode_val, weaknesses, cognitive_state)
+
+        status_text = render_session_status(
+            learning_mode_val,
+            weaknesses,
+            cognitive_state,
+        )
         return "", new_history, weaknesses, cognitive_state, status_text
 
     user_input.submit(
@@ -345,8 +394,5 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant") as demo:
     )
 
 
-
 if __name__ == "__main__":
     demo.launch()
-
-import os
