@@ -62,8 +62,8 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant") as demo:
     # 课程文件上传
     with gr.Row():
         syllabus_file = gr.File(
-            label="Upload course file (.docx / .pdf)",
-            file_types=[".docx", ".pdf"],   # 支持 docx + pdf
+            label="Upload course file (.docx / .pdf / .pptx)",
+            file_types=[".docx", ".pdf", ".pptx"],   # 支持 docx + pdf + pptx
         )
         doc_type = gr.Dropdown(
             choices=DOC_TYPES,
