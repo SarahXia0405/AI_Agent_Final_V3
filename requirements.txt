@@ -3,3 +3,5 @@ openai>=1.44.0
 tiktoken
 python-docx
 langsmith>=0.1.0
+langchain-core
+langchain-openai
