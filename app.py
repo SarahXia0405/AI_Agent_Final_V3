@@ -507,3 +507,4 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
 
 if __name__ == "__main__":
     demo.launch()
+    
