@@ -1,4 +1,5 @@
 # app.py
+
 from typing import List, Dict, Tuple, Optional
 
 import gradio as gr
@@ -28,18 +29,198 @@ from rag_engine import (
 from syllabus_utils import extract_course_topics_from_file
 
 
+# ================== Assets ==================
+
 HANBRIDGE_LOGO_PATH = "hanbridge_logo.png"
 CLARE_LOGO_PATH = "clare_mascot.png"
+CLARE_RUN_PATH = "Clare_Run.png"  # 预留：可用于 Memory Line 上的小 Clare 动画
 
+
+# ========= Clare User Guide Content =========
+
+USER_GUIDE_SECTIONS = {
+    "getting_started": """
+## Getting started
+
+Welcome to **Clare — Your Personalized AI Tutor**.
+
+Clare is designed to support your learning through:
+- Clear explanations of course concepts  
+- Socratic-style reasoning guidance  
+- Personalized reinforcement based on learning science  
+- Course-aligned answers using your uploaded materials  
+- Micro-quizzes & summaries to strengthen understanding  
+
+**To begin:**
+1. Select your **Learning Mode** on the left  
+2. (Optional) Upload your **syllabus / slides / notes** at the top  
+3. Ask Clare any question about your course, assignment, or study plan.
+""",
+    "mode_definition": """
+## Mode Definition
+
+Clare offers different teaching modes to match how you prefer to learn.
+
+### Concept Explainer
+Clear, structured explanations with examples — ideal for learning new topics.
+
+### Socratic Tutor
+Clare asks guiding questions instead of giving direct answers.  
+Helps you build reasoning and problem-solving skills.
+
+### Exam Prep / Quiz
+Generates short practice questions aligned with your course week.  
+Useful for self-testing and preparing for exams.
+
+### Assignment Helper
+Helps you interpret assignment prompts, plan structure, and understand requirements.  
+❗ Clare does **not** produce full assignment answers (academic integrity).
+
+### Quick Summary
+Gives brief summaries of slides, reading materials, or long questions.
+""",
+    "how_clare_works": """
+## How Clare Works
+
+Clare combines **course context + learning science + AI reasoning** to generate answers.
+
+Clare uses:
+- **Your selected Learning Mode**  
+  Determines tone, depth, and interaction style.
+
+- **Your uploaded course files**  
+  Syllabus, slides, or papers help align answers with your specific course.
+
+- **Reinforcement learning cycle**  
+  Answers may prioritize key concepts you’re likely to forget (based on the forgetting curve).
+
+- **Adaptive explanation depth**  
+  Clare can adjust complexity depending on your previous interactions.
+
+- **Responsible AI principles**  
+  Avoids harmful output and preserves academic integrity.
+""",
+    "memory_line": """
+## What is Memory Line?
+
+**Memory Line** is a visualization of your *learning reinforcement cycle*.
+
+Based on the **forgetting-curve model**, Clare organizes your review topics into:
+- **T+0 (Current Week)** – new concepts  
+- **T+7** – first spaced review  
+- **T+14** – reinforcement review  
+- **T+30** – long-term consolidation  
+
+Clare uses these cycles to decide:
+- Which concepts to reinforce today  
+- Which explanations to prioritize  
+- When to introduce quick review questions  
+
+**Review Now** will generate a small set of concepts that are due for spaced repetition.
+""",
+    "learning_progress": """
+## Learning Progress Report
+
+The Learning Progress Report highlights:
+- **Concepts mastered**  
+- **Concepts in progress**  
+- **Concepts due for review**  
+- Your recent **micro-quiz results**  
+- Suggested **next-step topics**
+
+You can download a **summary** at any time to use as study notes.
+""",
+    "how_files": """
+## How Clare Uses Your Files
+
+Your uploaded syllabus / slides / notes help Clare:
+
+- Align explanations with your exact course  
+- Use terminology consistent with your professor  
+- Improve factual accuracy  
+- Generate personalized reinforcement content  
+
+🔒 **Privacy**
+- Files are used only within your session  
+- They are not kept as permanent training data  
+
+Accepted formats: **.docx / .pdf / .pptx**
+""",
+    "micro_quiz": """
+## Micro-Quiz
+
+The **Micro-Quiz** function provides a:
+
+- 1-minute self-check  
+- 1–3 questions based on your recent topics  
+- Instant feedback
+
+Micro-quizzes strengthen your memory and are part of Clare’s reinforcement system.
+""",
+    "summarization": """
+## Summarization
+
+Clare can summarize:
+
+- Lecture notes  
+- Uploaded PDFs  
+- Long conversation threads  
+- Complex concepts  
+
+Summary styles can include:
+- Bullet points  
+- Key ideas  
+- Study notes  
+- Comparison-style highlights.
+""",
+    "export_conversation": """
+## Export Conversation
+
+You can export your chat session for:
+
+- Study review  
+- Exam preparation  
+- Documentation for tutoring help  
+- Saving important explanations  
+
+Export format: **Markdown / plain text** (depending on this Space configuration).
+""",
+    "faq": """
+## FAQ
+
+**Q: Does Clare give assignment answers?**  
+No. Clare assists with understanding and planning but does **not** generate full solutions.
+
+**Q: Does Clare replace lectures or TA office hours?**  
+No. Clare supplements your learning by providing on-demand guidance.
+
+**Q: Can Clare explain my professor’s slides?**  
+Yes — upload your slides so Clare can align explanations with your course.
+
+**Q: What languages does Clare support?**  
+Currently: English & 简体中文.
+
+**Q: Why does Clare sometimes ask me questions instead of answering directly?**  
+You may be in **Socratic Tutor** mode — Clare is guiding your reasoning.
+"""
+}
+
+
+def get_user_guide_section(section_key: str) -> str:
+    """Return markdown text for a User Guide section."""
+    return USER_GUIDE_SECTIONS.get(section_key, "Section not found.")
+
+
+# ================== Gradio App ==================
 
 with gr.Blocks(
     title="Clare – Hanbridge AI Teaching Assistant",
 ) as demo:
-    # 顶部品牌区：左 Hanbridge logo + 文案，中间标题，右 Clare 小火苗
+    # 顶部品牌区：左 Hanbridge logo，中间标题，右 Clare 小火苗
     with gr.Row():
         with gr.Column(scale=1):
             gr.Image(
-                value=HANBRIDGE_LOGO_PATH,
+                value=CLARE_LOGO_PATH,
                 show_label=False,
                 interactive=False,
                 height=80,
@@ -48,17 +229,17 @@ with gr.Blocks(
             gr.Markdown(
                 """
                 <div style="display:flex;flex-direction:column;gap:4px;">
-                  <div style="font-size:2.0rem;font-weight:700;">Hanbridge University</div>
-                  <div style="font-size:1.3rem;font-weight:600;">Clare – AI Teaching Assistant</div>
+                  <div style="font-size:2.2rem;font-weight:700;">Clare</div>
+                  <div style="font-size:1.2rem;font-weight:500;">Your Personalized AI Tutor</div>
                   <div style="font-size:0.95rem;color:#555;">
-                    English UI · Supports both English &amp; Chinese questions
+                    Personalized guidance, review, and intelligent reinforcement – designed for how you learn.
                   </div>
                 </div>
                 """,
             )
         with gr.Column(scale=1, min_width=80):
             gr.Image(
-                value=CLARE_LOGO_PATH,
+                value=HANBRIDGE_LOGO_PATH,
                 show_label=False,
                 interactive=False,
                 height=80,
@@ -67,10 +248,10 @@ with gr.Blocks(
     # 简短说明
     gr.Markdown(
         """
-        - Ask in **English** → Clare answers in English.  
-        - Ask in **Chinese** → Clare can answer in Chinese.  
-        - Use different **learning modes** to change Clare's teaching style.  
-        - Optionally upload your **course syllabus / slides / literature (.docx / .pdf / .pptx)** so Clare stays aligned with your course.
+- Ask in **English** → Clare answers in English.  
+- Ask in **Chinese** → Clare can answer in Chinese.  
+- Use different **Learning Modes** to change Clare's teaching style.  
+- Optionally upload your **course syllabus / slides / literature (.docx / .pdf / .pptx)** so Clare stays aligned with your course.
         """
     )
 
@@ -146,7 +327,7 @@ with gr.Blocks(
 
     user_input = gr.Textbox(
         label="Your question",
-        placeholder="Ask Clare anything about your course, assignment, or study plan...",
+        placeholder="Ask about a concept, your assignment, or let Clare test you with a quick question...",
     )
 
     with gr.Row():
@@ -167,6 +348,30 @@ with gr.Blocks(
         label="Concept summary (for study notes)",
         lines=8,
     )
+
+    # ========== User Guide ==========
+
+    with gr.Accordion("User Guide", open=False):
+        with gr.Row():
+            # 左侧“蓝色链接列表”（之后可以通过 CSS 把 Button 改成蓝色文字样式）
+            with gr.Column(scale=1, min_width=180):
+                ug_getting_started = gr.Button("Getting started", variant="secondary")
+                ug_mode_def = gr.Button("Mode Definition", variant="secondary")
+                ug_how_works = gr.Button("How Clare Works", variant="secondary")
+                ug_memory_line = gr.Button("What is Memory Line", variant="secondary")
+                ug_learning_progress = gr.Button("Learning Progress Report", variant="secondary")
+                ug_how_files = gr.Button("How Clare Uses Your Files", variant="secondary")
+                ug_micro_quiz = gr.Button("Micro-Quiz", variant="secondary")
+                ug_summarization = gr.Button("Summarization", variant="secondary")
+                ug_export_conv = gr.Button("Export Conversation", variant="secondary")
+                ug_faq = gr.Button("FAQ", variant="secondary")
+
+            # 右侧具体内容框
+            with gr.Column(scale=3):
+                user_guide_md = gr.Markdown(
+                    value=USER_GUIDE_SECTIONS["getting_started"],
+                    elem_id="user-guide-panel",
+                )
 
     # 主对话逻辑
     def respond(
@@ -391,6 +596,49 @@ with gr.Blocks(
             language_preference,
         ],
         [summary_box],
+    )
+
+    # ========== User Guide button bindings ==========
+
+    ug_getting_started.click(
+        lambda: get_user_guide_section("getting_started"),
+        outputs=user_guide_md,
+    )
+    ug_mode_def.click(
+        lambda: get_user_guide_section("mode_definition"),
+        outputs=user_guide_md,
+    )
+    ug_how_works.click(
+        lambda: get_user_guide_section("how_clare_works"),
+        outputs=user_guide_md,
+    )
+    ug_memory_line.click(
+        lambda: get_user_guide_section("memory_line"),
+        outputs=user_guide_md,
+    )
+    ug_learning_progress.click(
+        lambda: get_user_guide_section("learning_progress"),
+        outputs=user_guide_md,
+    )
+    ug_how_files.click(
+        lambda: get_user_guide_section("how_files"),
+        outputs=user_guide_md,
+    )
+    ug_micro_quiz.click(
+        lambda: get_user_guide_section("micro_quiz"),
+        outputs=user_guide_md,
+    )
+    ug_summarization.click(
+        lambda: get_user_guide_section("summarization"),
+        outputs=user_guide_md,
+    )
+    ug_export_conv.click(
+        lambda: get_user_guide_section("export_conversation"),
+        outputs=user_guide_md,
+    )
+    ug_faq.click(
+        lambda: get_user_guide_section("faq"),
+        outputs=user_guide_md,
     )
 
 
