@@ -26,31 +26,45 @@ from rag_engine import (
 )
 from syllabus_utils import extract_course_topics_from_file
 
-# ================== Assets ==================
+# ================== Assets (图片路径配置) ==================
 HANBRIDGE_LOGO_PATH = "hanbridge_logo.png"
 CLARE_LOGO_PATH = "clare_mascot.png"
-# CLARE_RUN_PATH = "Clare_Run.png" 
+CLARE_RUN_PATH = "Clare_Run.png"  # 已取消注释
 
-# ================== CSS ==================
-# 增加了一些针对布局微调的 CSS
+# ================== CSS (样式调整) ==================
 CUSTOM_CSS = """
-#user-guide-panel h2 { font-size: 1rem; margin-bottom: 0.35rem; }
-#user-guide-panel h3 { font-size: 0.9rem; margin-bottom: 0.25rem; }
-#user-guide-panel p, #user-guide-panel li { font-size: 0.8rem; }
+/* 顶部 Header 容器样式 */
+.header-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px;
+    background-color: #ffffff;
+    border-bottom: 2px solid #f3f4f6;
+    margin-bottom: 15px;
+}
+
+/* User Guide 链接样式 */
 #user-guide-links button {
-  background: transparent !important; border: none !important; box-shadow: none !important;
-  padding: 2px 0 !important; margin: 1px 0 !important; text-align: left !important;
-  color: #004a99 !important; text-decoration: underline; font-size: 0.8rem;
+    background: transparent !important; border: none !important; box-shadow: none !important;
+    padding: 2px 0 !important; margin: 1px 0 !important; text-align: left !important;
+    color: #004a99 !important; text-decoration: underline; font-size: 0.8rem;
 }
 #user-guide-links button:hover { color: #002b66 !important; }
 
-/* 调整左侧边栏紧凑度 */
-.left-sidebar-group { border: 1px solid #e5e7eb; padding: 10px; border-radius: 8px; }
+/* Memory Line 区域样式 */
+.memory-line-box {
+    border: 1px solid #e5e7eb;
+    padding: 12px;
+    border-radius: 8px;
+    background-color: #f9fafb;
+    height: 100%; /* 填满高度 */
+}
 """
 
 # ========= Clare User Guide Content (保持原样) =========
 USER_GUIDE_SECTIONS = {
-    "getting_started": "## Getting started\n\nWelcome to **Clare**...", # (为了节省篇幅，此处省略具体文本，保持你原代码内容即可)
+    "getting_started": "## Getting started\n\nWelcome to **Clare**...",
     "mode_definition": "## Mode Definition\n\nClare offers different teaching modes...",
     "how_clare_works": "## How Clare Works\n\nClare combines course context...",
     "memory_line": "## What is Memory Line?\n\nMemory Line is a visualization...",
@@ -75,16 +89,43 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
     cognitive_state_state = gr.State({"confusion": 0, "mastery": 0})
     rag_chunks_state = gr.State([]) 
 
-    # ============ 整体布局：左(1) - 中(3) - 右(1) ============
+    # ============ 1. 顶部 Header (全宽布局) ============
+    # 包含 CLARE_LOGO_PATH (左) 和 HANBRIDGE_LOGO_PATH (右)
+    gr.HTML(
+        f"""
+        <div class="header-container">
+            <div style="display:flex; align-items:center; gap: 20px;">
+                <img src="file/{CLARE_LOGO_PATH}" style="height: 75px; object-fit: contain;">
+                <div style="display:flex; flex-direction:column;">
+                    <div style="font-size: 32px; font-weight: 800; line-height: 1.1; color: #000;">
+                        Clare
+                        <span style="font-size: 18px; font-weight: 600; margin-left: 10px;">Your Personalized AI Tutor</span>
+                    </div>
+                    <div style="font-size: 14px; font-style: italic; color: #333; margin-top: 4px;">
+                        Personalized guidance, review, and intelligent reinforcement - designed for how you learn
+                    </div>
+                </div>
+            </div>
+
+            <div style="text-align: right;">
+                <img src="file/{HANBRIDGE_LOGO_PATH}" style="height: 55px; object-fit: contain; margin-bottom: 5px;">
+                <div style="font-size: 12px; color: #666;">
+                    🎓 (Student Name) (Student Email/ID)
+                </div>
+            </div>
+        </div>
+        """
+    )
+
+    # ============ 2. 主体分栏布局：左(1) - 中(3) - 右(1) ============
     with gr.Row():
         
         # ============ [左侧] 控制面板 Sidebar ============
         with gr.Column(scale=1, min_width=200):
-            # 1. Reset 按钮 (深色/红色强调)
+            # Reset 按钮
             clear_btn = gr.Button("Reset Conversation", variant="stop")
             
             gr.Markdown("### Model Settings")
-            # 2. 模型与语言
             model_name = gr.Textbox(label="Model", value=DEFAULT_MODEL, lines=1)
             language_preference = gr.Radio(
                 choices=["Auto", "English", "简体中文"], 
@@ -92,7 +133,6 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
                 label="Language"
             )
             
-            # 3. 学习模式 (Learning Mode)
             learning_mode = gr.Radio(
                 choices=LEARNING_MODES,
                 value="Concept Explainer",
@@ -100,16 +140,13 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
                 info="Select style"
             )
 
-            # 4. User Guide (折叠菜单)
             with gr.Accordion("User Guide", open=False):
                 with gr.Column(elem_id="user-guide-links"):
                     ug_getting_started = gr.Button("Getting started")
                     ug_mode_def = gr.Button("Mode Definition")
                     ug_how_works = gr.Button("How Clare Works")
                     ug_memory_line = gr.Button("What is Memory Line")
-                    # ... 可以添加更多 User Guide 按钮
             
-            # 5. 系统设置/退出 (底部)
             with gr.Group():
                 gr.Button("System Settings", variant="secondary")
                 gr.Button("Log Out", variant="secondary")
@@ -117,55 +154,55 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
         # ============ [中间] 主内容区 Center Main ============
         with gr.Column(scale=3):
             
-            # 1. Header (Clare & Hanbridge Logos)
-            gr.Markdown(
-                f"""
-                <div style="display:flex;align-items:center;justify-content:space-between; padding-bottom:10px; border-bottom: 2px solid #eee;">
-                    <div style="display:flex;align-items:center;gap:15px;">
-                        <img src="file/{CLARE_LOGO_PATH}" style="height:60px;">
-                        <div>
-                            <h1 style="margin:0;font-size:24px;">Clare</h1>
-                            <p style="margin:0;font-size:14px;color:#666;">Your Personalized AI Tutor</p>
-                            <i style="font-size:12px;color:#888;">Personalized guidance, review, and intelligent reinforcement</i>
+            # 上半部分：上传区(左) + Memory Line(右) 并排
+            with gr.Row():
+                # --- Upload File ---
+                with gr.Column(scale=1):
+                    syllabus_file = gr.File(
+                        label="Upload file (.docx/.pdf/.pptx)",
+                        file_types=[".docx", ".pdf", ".pptx"],
+                        file_count="single",
+                        height=100
+                    )
+                    doc_type = gr.Dropdown(
+                        choices=DOC_TYPES, 
+                        value="Syllabus", 
+                        label="File type",
+                        container=False 
+                    )
+                
+                # --- Memory Line (包含 CLARE_RUN_PATH) ---
+                with gr.Column(scale=1):
+                    # 使用 HTML 渲染带图片的进度条
+                    gr.HTML(
+                        f"""
+                        <div class="memory-line-box">
+                            <div style="display:flex; justify-content:space-between; font-size:14px; margin-bottom:5px; font-weight:bold;">
+                                <span>Memory Line <span style="font-weight:normal; color:#999; cursor:help;" title="Visualizes your spaced repetition progress">?</span></span>
+                            </div>
+                            
+                            <div style="position: relative; height: 35px; margin-top: 15px; margin-bottom: 5px;">
+                                <div style="position: absolute; bottom: 5px; left: 0; width: 100%; height: 8px; background-color: #e5e7eb; border-radius: 4px;"></div>
+                                <div style="position: absolute; bottom: 5px; left: 0; width: 40%; height: 8px; background-color: #8B1A1A; border-radius: 4px 0 0 4px;"></div>
+                                <img src="file/{CLARE_RUN_PATH}" style="position: absolute; left: 36%; bottom: 8px; height: 35px; z-index: 10;">
+                            </div>
+
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+                                <div style="font-size: 12px; color: #666;">Next Review: T+7</div>
+                                <div style="font-size: 12px; color: #004a99; text-decoration:underline; cursor:pointer;">
+                                    Learning Progress Report ⬇️
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                    <img src="file/{HANBRIDGE_LOGO_PATH}" style="height:50px;">
-                </div>
-                """
-            )
-
-            # 2. 上传区与 Memory Line 并排
-            with gr.Group():
-                with gr.Row():
-                    # 左半部分：上传文件
-                    with gr.Column(scale=1):
-                        syllabus_file = gr.File(
-                            label="Upload file (.docx/.pdf/.pptx)",
-                            file_types=[".docx", ".pdf", ".pptx"],
-                            file_count="single",
-                            height=100
-                        )
-                        doc_type = gr.Dropdown(
-                            choices=DOC_TYPES, 
-                            value="Syllabus", 
-                            label="File type",
-                            container=False 
-                        )
+                        """
+                    )
+                    # 真实的 Review 按钮放在 HTML 下方
+                    review_btn = gr.Button("Review Now", size="sm", variant="primary")
                     
-                    # 右半部分：Memory Line 面板
-                    with gr.Column(scale=1):
-                        gr.Markdown("**Memory Line** 🧠")
-                        # 这里可以用 HTML 模拟一个进度条或 Review 状态
-                        session_status = gr.Markdown(
-                            value=render_session_status("Concept Explainer", [], {"confusion": 0, "mastery": 0}),
-                            elem_id="memory-line-status"
-                        )
-                        with gr.Row():
-                            review_btn = gr.Button("Review Now", size="sm", variant="primary")
-                            report_btn = gr.Button("Learning Progress Report ⬇️", size="sm")
+                    # 隐藏的 Session Status 用于逻辑传递
+                    session_status = gr.Markdown(visible=False)
 
-            # 3. Chat Interface
-            # 为了模仿截图中的 Instructional Text，可以在 Chatbot 上方放提示
+            # --- Chat Interface ---
             gr.Markdown(
                 """
                 <div style="background-color:#f9fafb; padding:10px; border-radius:5px; margin-top:10px; font-size:0.9em; color:#555;">
@@ -178,7 +215,7 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
             chatbot = gr.Chatbot(
                 label="",
                 height=450,
-                avatar_images=(None, CLARE_LOGO_PATH),
+                avatar_images=(None, CLARE_LOGO_PATH), # 聊天框内的头像
                 show_label=False,
                 bubble_full_width=False
             )
@@ -195,25 +232,17 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
         with gr.Column(scale=1, min_width=180):
             gr.Markdown("### Actions")
             
-            # 这里的按钮设计为全宽
             export_btn = gr.Button("Export Conversation", size="sm")
             quiz_btn = gr.Button("Let's Try (Micro-Quiz)", size="sm")
             summary_btn = gr.Button("Summarization", size="sm")
             
             gr.Markdown("### Results")
-            # 统一结果展示区（模仿图中右下角的空白区域）
-            # 用一个 Tab 或者一个通用的 Box 来展示 Export/Quiz/Summary 的结果
             result_display = gr.Textbox(
                 label="Generated Content",
                 lines=15,
                 placeholder="Results from Export, Quiz, or Summary will appear here...",
                 show_label=False
             )
-            
-            # User Guide 的内容显示框 (隐藏或作为 Modal 更好，但在现有结构下可以放下面或者用 Modal 替代)
-            # 为了符合截图设计，User Guide 点击后可能是在中间对话框显示，或者弹出。
-            # 这里暂时保留一个隐藏的 Markdown 区域用于逻辑兼容，或者让结果显示在 result_display 中。
-            user_guide_display = gr.Markdown(visible=False)
 
     # ================== Logic Bindings ==================
 
@@ -221,7 +250,6 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
     def update_course_and_rag(file, doc_type_val):
         topics = extract_course_topics_from_file(file, doc_type_val)
         rag_chunks = build_rag_chunks_from_file(file, doc_type_val)
-        # 更新 Memory Line 的状态显示 (示例)
         status_md = f"✅ **File Loaded:** {doc_type_val}\n\nAnalyzing content for Memory Line..."
         return topics, rag_chunks, status_md
 
@@ -231,25 +259,17 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
         outputs=[course_outline_state, rag_chunks_state, session_status],
     )
 
-    # 2. Chat Logic (Standard)
+    # 2. Chat Logic
     def respond(message, chat_history, course_outline, weaknesses, cognitive_state, rag_chunks, model, lang, mode, doc_type_val):
-        # ... (此处逻辑复用你原有的代码逻辑) ...
-        # 为了简洁，这里直接调用原有的 chat_with_clare 等函数
-        # 注意：你需要确保 import 了这些函数
-        
         resolved_lang = detect_language(message or "", lang)
         
         if not message or not message.strip():
              return "", chat_history, weaknesses, cognitive_state, session_status.value
 
-        # 更新状态
         weaknesses = update_weaknesses_from_message(message, weaknesses or [])
         cognitive_state = update_cognitive_state_from_message(message, cognitive_state)
-
-        # RAG Check
         rag_context = retrieve_relevant_chunks(message, rag_chunks or [])
 
-        # Chat
         answer, new_history = chat_with_clare(
             message=message,
             history=chat_history,
@@ -263,9 +283,7 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
             rag_context=rag_context
         )
         
-        # 更新 Memory Line 状态文本 (模拟)
         new_status = render_session_status(mode, weaknesses, cognitive_state)
-        
         return "", new_history, weaknesses, cognitive_state, new_status
 
     user_input.submit(
@@ -274,9 +292,7 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
         [user_input, chatbot, weakness_state, cognitive_state_state, session_status]
     )
 
-    # 3. Action Buttons (Right Sidebar) -> Output to `result_display`
-    
-    # Export
+    # 3. Action Buttons Logic
     def on_export(chat_history, course_outline, mode, weaknesses, cognitive_state):
         return export_conversation(chat_history, course_outline, mode, weaknesses, cognitive_state)
 
@@ -286,7 +302,6 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
         [result_display]
     )
 
-    # Quiz
     def on_quiz(chat_history, course_outline, weaknesses, cognitive_state, model, lang):
         return generate_quiz_from_history(chat_history, course_outline, weaknesses, cognitive_state, model, lang)
 
@@ -296,7 +311,6 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
         [result_display]
     )
 
-    # Summary
     def on_summary(chat_history, course_outline, weaknesses, cognitive_state, model, lang):
         return summarize_conversation(chat_history, course_outline, weaknesses, cognitive_state, model, lang)
 
@@ -319,9 +333,7 @@ with gr.Blocks(title="Clare – Hanbridge AI Teaching Assistant", css=CUSTOM_CSS
         queue=False
     )
     
-    # 5. User Guide Links (Logic to show text in Result box or popup)
-    # 为了简化交互，点击 User Guide 按钮时，将内容显示在右侧 Result 框或者中间 Chat
-    # 这里示例显示在右侧 Result 框
+    # 5. User Guide Logic
     def show_guide(section):
         return get_user_guide_section(section)
 
