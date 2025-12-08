@@ -873,16 +873,32 @@ with gr.Blocks(
             )
 
         quiz_instruction = (
-            "We are running a short micro-quiz session based ONLY on **Module 10 – "
-            "Responsible AI (Alto, 2024, Chapter 12)** and the pre-loaded materials.\n\n"
-            "From now on, please:\n"
-            "1) Ask me ONE quiz question at a time, based on Module 10 concepts "
-            "(Responsible AI definition, risk types, mitigation layers, EU AI Act, etc.).\n"
-            "2) Do NOT reveal the answer when you ask the question.\n"
-            "3) When I reply, grade my answer, explain briefly, and then ask if I want another question.\n"
-            "4) Continue this pattern until I explicitly say to stop.\n\n"
-            "Please now send the FIRST quiz question only."
+        "We are running a short micro-quiz session based ONLY on **Module 10 – "
+        "Responsible AI (Alto, 2024, Chapter 12)** and the pre-loaded materials.\n\n"
+        "Step 1 – Before asking any content question:\n"
+        "• First ask me which quiz style I prefer right now:\n"
+        "  - (1) Multiple-choice questions\n"
+        "  - (2) Short-answer / open-ended questions\n"
+        "• Ask me explicitly: \"Which quiz style do you prefer now: 1) Multiple-choice or 2) Short-answer? "
+        "Please reply with 1 or 2.\"\n"
+        "• Do NOT start a content question until I have answered 1 or 2.\n\n"
+        "Step 2 – After I choose the style:\n"
+        "• If I choose 1 (multiple-choice):\n"
+        "  - Ask ONE multiple-choice question at a time, based on Module 10 concepts "
+        "(Responsible AI definition, risk types, mitigation layers, EU AI Act, etc.).\n"
+        "  - Provide 3–4 options (A, B, C, D) and make only one option clearly correct.\n"
+        "• If I choose 2 (short-answer):\n"
+        "  - Ask ONE short-answer question at a time, also based on Module 10 concepts.\n"
+        "  - Do NOT show the answer when you ask the question.\n\n"
+        "Step 3 – For each answer I give:\n"
+        "• Grade my answer (correct / partially correct / incorrect).\n"
+        "• Give a brief explanation and the correct answer.\n"
+        "• Then ask if I want another question of the SAME style.\n"
+        "• Continue this pattern until I explicitly say to stop.\n\n"
+        "Please start by asking me which quiz style I prefer (1 = multiple-choice, 2 = short-answer). "
+        "Do not ask any content question before I choose."
         )
+
 
         resolved_lang = lang_pref
 
