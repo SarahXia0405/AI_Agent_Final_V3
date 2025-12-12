@@ -422,10 +422,11 @@ with gr.Blocks(
                 """
             )
 
+
         # === Center Main ===
         with gr.Column(scale=3):
 
-            # 1) Instruction + Chat
+            # 1) Instruction + Chat 在最上方
             gr.Markdown(
                 """
                 <div style="background-color:#f9fafb; padding:10px; border-radius:5px; margin-top:10px; font-size:0.9em; color:#555;">
@@ -452,7 +453,7 @@ with gr.Blocks(
                 interactive=False,
             )
 
-            # 2) Upload / File type / Memory Line（从原来的 Top Control Row 拿下来放在 chat 下面）
+            # 2) Upload / File type / Memory Line 放到聊天框下面
             with gr.Row():
                 with gr.Column(scale=2):
                     syllabus_file = gr.File(
@@ -472,7 +473,10 @@ with gr.Blocks(
                     )
                     gr.HTML("<div style='height:5px'></div>")
                     docs_btn = gr.Button(
-                        "📂 Loaded Docs", size="sm", variant="secondary", interactive=False
+                        "📂 Loaded Docs",
+                        size="sm",
+                        variant="secondary",
+                        interactive=False,
                     )
                 with gr.Column(scale=2):
                     with gr.Group(elem_classes="memory-line-box"):
@@ -493,37 +497,13 @@ with gr.Blocks(
                             """
                         )
                         review_btn = gr.Button(
-                            "Review Now", size="sm", variant="primary", interactive=False
+                            "Review Now",
+                            size="sm",
+                            variant="primary",
+                            interactive=False,
                         )
                         session_status = gr.Markdown(visible=False)
 
-
-
-            # Chat instruction（主聊天框上方提示 Module10 已预加载）
-            gr.Markdown(
-                """
-                <div style="background-color:#f9fafb; padding:10px; border-radius:5px; margin-top:10px; font-size:0.9em; color:#555;">
-                ✦ <b>Instruction:</b> This prototype is <b>pre-loaded</b> with <b>Module 10 – Responsible AI (Alto, 2024, Chapter 12)</b>.<br>
-                ✦ You do <b>not</b> need to upload files (uploads are optional).<br>
-                ✦ Please log in on the right before chatting with Clare.
-                </div>
-                """
-            )
-            chatbot = gr.Chatbot(
-                label="",
-                height=450,
-                avatar_images=(None, CLARE_LOGO_PATH),
-                show_label=False,
-                bubble_full_width=False,
-            )
-            user_input = gr.Textbox(
-                label="Your Input",
-                placeholder="Please log in on the right before asking Clare anything...",
-                show_label=False,
-                container=True,
-                autofocus=False,
-                interactive=False,
-            )
 
         # === Right Sidebar ===
         with gr.Column(scale=1, min_width=180):
