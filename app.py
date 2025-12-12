@@ -522,7 +522,7 @@ with gr.Blocks(
 
         # === Center Main ===
         with gr.Column(scale=3):
-
+        
             # Instruction + Chat
             gr.Markdown(
                 """
@@ -533,21 +533,26 @@ with gr.Blocks(
                 </div>
                 """
             )
-
+        
             chatbot = gr.Chatbot(
                 label="",
                 height=450,
                 avatar_images=(None, CLARE_LOGO_PATH),
                 show_label=False,
-                bubble_full_width=False,
-                type="tuples",       # 明确使用 tuples 历史格式
-                likeable=True,       # 每条消息下方显示 👍 / 👎
+                bubble_full_width=False,  # 未来会被忽略，但保留不影响
+                type="tuples",            # ✅ 关键：我们用的是 [(user, assistant), ...] 的格式
             )
-
-            # 详细文字反馈（针对“最后一条回答”）
-            gr.Markdown(
-                "#### Optional: detailed feedback on Clare’s last answer"
-            )
+        
+            # === Feedback on last answer ===
+            gr.Markdown("#### Rate Clare’s last answer")
+            with gr.Row():
+                thumb_up_btn = gr.Button(
+                    "👍 Helpful", size="sm", interactive=False
+                )
+                thumb_down_btn = gr.Button(
+                    "👎 Not helpful", size="sm", interactive=False
+                )
+        
             feedback_toggle_btn = gr.Button(
                 "Give detailed feedback", size="sm", variant="secondary", interactive=False
             )
@@ -560,6 +565,8 @@ with gr.Blocks(
             feedback_submit_btn = gr.Button(
                 "Submit Feedback", size="sm", variant="primary", visible=False, interactive=False
             )
+
+
 
             # 用户输入
             user_input = gr.Textbox(
@@ -1281,7 +1288,7 @@ with gr.Blocks(
 
 if __name__ == "__main__":
     demo.launch(
-        share=True,          # 这个环境必须 share 才能访问
+        share=True,
         server_name="0.0.0.0",
         server_port=7860,
     )
