@@ -1,10 +1,12 @@
-gradio>=5.0.0
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+
 openai>=1.44.0
 tiktoken
-python-docx
 langsmith>=0.1.0
 langchain-core
 langchain-openai
-pypdf
+
 python-docx
+pypdf
 python-pptx
