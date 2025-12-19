@@ -15,8 +15,6 @@ from pypdf import PdfReader
 from pptx import Presentation  # python-pptx
 
 from api.config import DEFAULT_COURSE_TOPICS
-from api.some_module import parse_syllabus_docx, parse_syllabus_pdf, parse_pptx_slides
-
 
 
 def parse_syllabus_docx(path: str) -> List[str]:
@@ -42,7 +40,8 @@ def parse_syllabus_pdf(path: str) -> List[str]:
     - 返回前若干段作为“课程大纲 topics”
     """
     reader = PdfReader(path)
-    pages_text = []
+    pages_text: List[str] = []
+
     for page in reader.pages:
         text = page.extract_text() or ""
         if text.strip():
@@ -79,7 +78,7 @@ def parse_pptx_slides(path: str) -> List[str]:
 def extract_course_topics_from_file(file_obj, doc_type: str) -> List[str]:
     """
     根据上传文件和 doc_type 提取课程大纲 topics。
-    - 只有 doc_type == "Syllabus" 时才尝试从文件解析；否则用默认大纲。
+    - 只有 doc_type == "syllabus" 时才尝试从文件解析；否则用默认大纲。
     - 支持 .docx / .pdf / .pptx
     """
     if file_obj is None:
@@ -89,9 +88,10 @@ def extract_course_topics_from_file(file_obj, doc_type: str) -> List[str]:
     if doc_type_norm != "syllabus":
         return DEFAULT_COURSE_TOPICS
 
-    # 兼容两种：file_obj.name (临时文件路径) / UploadFile.filename（只是名字，不是路径）
-    file_path = getattr(file_obj, "name", None) or getattr(file_obj, "filename", None)
-    if not file_path:
+    # 这里必须是“真实可读路径”，你的 server.py 会传 fo.name = /tmp/xxx
+    file_path = getattr(file_obj, "name", None)
+    if not file_path or not os.path.exists(file_path):
+        print(f"[Syllabus] file path missing or not found: {file_path!r}")
         return DEFAULT_COURSE_TOPICS
 
     ext = os.path.splitext(file_path)[1].lower()
