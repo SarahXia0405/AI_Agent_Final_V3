@@ -18,9 +18,8 @@ interface ChatAreaProps {
   onRemoveFile: (index: number) => void;
   onFileTypeChange: (index: number, type: FileType) => void;
 
-  // ✅ 新增：只负责触发上传，不改变你现有结构
-  onUploadFile?: (index: number) => void;
-  onUploadAll?: () => void;
+  // ✅ 新增：feedback 需要 userId
+  userId?: string;
 
   memoryProgress: number;
   isLoggedIn: boolean;
@@ -37,11 +36,7 @@ export function ChatArea({
   onFileUpload,
   onRemoveFile,
   onFileTypeChange,
-
-  // ✅ 新增
-  onUploadFile,
-  onUploadAll,
-
+  userId,
   memoryProgress,
   isLoggedIn,
   learningMode,
@@ -158,7 +153,14 @@ export function ChatArea({
         <div ref={scrollContainerRef} className="h-full max-h-[600px] overflow-y-auto px-4 py-6 pb-36">
           <div className="max-w-4xl mx-auto space-y-6">
             {messages.map((message) => (
-              <Message key={message.id} message={message} showSenderInfo={spaceType === 'group'} />
+              <Message
+                key={message.id}
+                message={message}
+                showSenderInfo={spaceType === 'group'}
+                // ✅ 传给 Message 让它能 POST /api/feedback
+                userId={userId || '0405'}
+                learningMode={learningMode}
+              />
             ))}
 
             {isTyping && (
@@ -256,8 +258,6 @@ export function ChatArea({
               onFileUpload={onFileUpload}
               onRemoveFile={onRemoveFile}
               onFileTypeChange={onFileTypeChange}
-              onUploadFile={onUploadFile}     // ✅ 新增：透传
-              onUploadAll={onUploadAll}       // ✅ 新增：透传
               disabled={!isLoggedIn}
             />
             <MemoryLine progress={memoryProgress} />
