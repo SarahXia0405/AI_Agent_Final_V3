@@ -456,3 +456,4 @@ def spa_fallback(full_path: str, request: Request):
         {"detail": "web/build not found. Build frontend first (web/build/index.html)."},
         status_code=500,
     )
+
