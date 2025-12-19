@@ -1,17 +1,26 @@
 ---
-title: Hanbridge Clare Assistant V2
+title: Hanbridge Clare Assistant (Product UI)
 emoji: 💬
 colorFrom: yellow
 colorTo: purple
-sdk: gradio
-sdk_version: 5.42.0
-app_file: app.py
+sdk: docker
 pinned: false
-hf_oauth: true
-hf_oauth_scopes:
-- inference-api
 license: mit
 ---
+
+# Hanbridge Clare Assistant – Product Version
+
+This Space hosts **Clare**, an AI-powered personalized learning assistant for Hanbridge University.
+
+## Architecture Overview
+
+- **Frontend**: React + Vite (exported from Figma design)
+- **Backend**: FastAPI (Python)
+- **LLM Orchestration**: OpenAI + LangChain
+- **Observability**: LangSmith
+- **Deployment**: Hugging Face Docker Space
+
+
 
 ```
 📦 project/
@@ -22,5 +31,3 @@ license: mit
  └── requirements.txt
 
 ```
-
-An example chatbot using [Gradio](https://gradio.app), [`huggingface_hub`](https://huggingface.co/docs/huggingface_hub/v0.22.2/en/index), and the [Hugging Face Inference API](https://huggingface.co/docs/api-inference/index).
