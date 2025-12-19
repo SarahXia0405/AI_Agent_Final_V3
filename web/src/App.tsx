@@ -400,6 +400,7 @@ D) Cost reduction
 
         <main className="flex-1 flex flex-col min-w-0">
           <ChatArea
+            userId={userId}
             messages={messages}
             onSendMessage={handleSendMessage}
             uploadedFiles={uploadedFiles}
