@@ -157,10 +157,11 @@ export function ChatArea({
                 key={message.id}
                 message={message}
                 showSenderInfo={spaceType === 'group'}
-                // ✅ 传给 Message 让它能 POST /api/feedback
                 userId={userId || '0405'}
                 learningMode={learningMode}
+                docType={uploadedFiles?.[0]?.type ? String(uploadedFiles[0].type) : ''}
               />
+
             ))}
 
             {isTyping && (
