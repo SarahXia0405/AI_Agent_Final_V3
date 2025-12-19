@@ -158,7 +158,7 @@ export function RightPanel({
       {/* ✅ Actions：三按钮并排（同宽） */}
       {/* Actions */}
       <Card className="p-4">
-        <h3 className="mb-3">Actions</h3>
+        <h3 className="mb-3">Actions TEST 123</h3>
       
         <div className="grid grid-cols-3 gap-2">
           <Button
