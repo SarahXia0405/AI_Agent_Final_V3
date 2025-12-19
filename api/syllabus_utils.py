@@ -15,6 +15,8 @@ from pypdf import PdfReader
 from pptx import Presentation  # python-pptx
 
 from api.config import DEFAULT_COURSE_TOPICS
+from api.some_module import parse_syllabus_docx, parse_syllabus_pdf, parse_pptx_slides
+
 
 
 def parse_syllabus_docx(path: str) -> List[str]:
@@ -74,7 +76,6 @@ def parse_pptx_slides(path: str) -> List[str]:
     return slide_texts
 
 
-
 def extract_course_topics_from_file(file_obj, doc_type: str) -> List[str]:
     """
     根据上传文件和 doc_type 提取课程大纲 topics。
@@ -84,10 +85,12 @@ def extract_course_topics_from_file(file_obj, doc_type: str) -> List[str]:
     if file_obj is None:
         return DEFAULT_COURSE_TOPICS
 
-    if doc_type != "Syllabus":
+    doc_type_norm = (doc_type or "").strip().lower()
+    if doc_type_norm != "syllabus":
         return DEFAULT_COURSE_TOPICS
 
-    file_path = getattr(file_obj, "name", None)
+    # 兼容两种：file_obj.name (临时文件路径) / UploadFile.filename（只是名字，不是路径）
+    file_path = getattr(file_obj, "name", None) or getattr(file_obj, "filename", None)
     if not file_path:
         return DEFAULT_COURSE_TOPICS
 
@@ -99,7 +102,6 @@ def extract_course_topics_from_file(file_obj, doc_type: str) -> List[str]:
         elif ext == ".pdf":
             topics = parse_syllabus_pdf(file_path)
         elif ext == ".pptx":
-            # pptx 直接用 slides 文本作为 topics（也可以后续再做 “Week/Module” 提取）
             topics = parse_pptx_slides(file_path)
         else:
             print(f"[Syllabus] Unsupported file type for syllabus: {ext}")
