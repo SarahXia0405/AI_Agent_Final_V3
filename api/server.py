@@ -31,7 +31,7 @@ REPO_ROOT = os.path.abspath(os.path.join(API_DIR, ".."))
 MODULE10_PATH = os.path.join(API_DIR, "module10_responsible_ai.pdf")
 MODULE10_DOC_TYPE = "Literature Review / Paper"
 
-WEB_DIST = os.path.join(REPO_ROOT, "web", "dist")
+WEB_DIST = os.path.join(os.path.dirname(__file__), "..", "web", "build")
 WEB_INDEX = os.path.join(WEB_DIST, "index.html")
 WEB_ASSETS = os.path.join(WEB_DIST, "assets")
 
