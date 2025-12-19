@@ -1,7 +1,6 @@
-# syllabus_utils.py
 """
 工具函数：
-- 解析 Syllabus（.docx / .pdf/ .pptx）
+- 解析 Syllabus（.docx / .pdf / .pptx）
 - 提取课程大纲 topics
 """
 
@@ -10,15 +9,16 @@ from typing import List
 
 from docx import Document
 from pypdf import PdfReader
+from pptx import Presentation  # python-pptx
 
-from config import DEFAULT_COURSE_TOPICS
+# 关键修复：从 api 包内导入 config
+from .config import DEFAULT_COURSE_TOPICS
 
 
 def parse_syllabus_docx(path: str) -> List[str]:
     """
     从 .docx 文件中提取课程大纲。
-    这里做一个简单版本：按段落抽取，过滤空行。
-    后面如果你想按 Week 0/1/2 更精细地切，可以再优化这里。
+    简单版本：按段落抽取，过滤空行。
     """
     doc = Document(path)
     paragraphs = [p.text.strip() for p in doc.paragraphs if p.text and p.text.strip()]
@@ -56,8 +56,6 @@ def parse_syllabus_pdf(path: str) -> List[str]:
     return chunks[: len(DEFAULT_COURSE_TOPICS)] or DEFAULT_COURSE_TOPICS
 
 
-from pptx import Presentation  #  python-pptx
-
 def parse_pptx_slides(path: str) -> List[str]:
     """
     从 .pptx 文件中抽取每一页 slide 的文本，返回一个字符串列表。
@@ -84,16 +82,14 @@ def extract_course_topics_from_file(file_obj, doc_type: str) -> List[str]:
     """
     根据上传文件和 doc_type 提取课程大纲 topics。
     - 只有 doc_type == "Syllabus" 时才尝试从文件解析；否则用默认大纲。
-    - 支持 .docx + .pdf
+    - 支持 .docx + .pdf + .pptx
     """
     if file_obj is None:
         return DEFAULT_COURSE_TOPICS
 
     if doc_type != "Syllabus":
-        # 不是 Syllabus，就不要动课程大纲（可以用默认）
         return DEFAULT_COURSE_TOPICS
 
-    # Gradio File 对象通常有 .name 属性（临时文件路径）
     file_path = getattr(file_obj, "name", None)
     if not file_path:
         return DEFAULT_COURSE_TOPICS
@@ -105,6 +101,8 @@ def extract_course_topics_from_file(file_obj, doc_type: str) -> List[str]:
             topics = parse_syllabus_docx(file_path)
         elif ext == ".pdf":
             topics = parse_syllabus_pdf(file_path)
+        elif ext == ".pptx":
+            topics = parse_pptx_slides(file_path)
         else:
             print(f"[Syllabus] Unsupported file type for syllabus: {ext}")
             topics = DEFAULT_COURSE_TOPICS
@@ -112,5 +110,4 @@ def extract_course_topics_from_file(file_obj, doc_type: str) -> List[str]:
         print(f"[Syllabus] parse error: {repr(e)}")
         topics = DEFAULT_COURSE_TOPICS
 
-    # 最后兜底，避免返回空列表
     return topics or DEFAULT_COURSE_TOPICS
