@@ -406,8 +406,8 @@ D) Cost reduction
             onFileUpload={handleFileUpload}
             onRemoveFile={handleRemoveFile}
             onFileTypeChange={handleFileTypeChange}
-            onUploadSingle={handleUploadSingle}
-            onUploadAllPending={handleUploadAllPending}
+            onUploadFile={handleUploadSingle}
+            onUploadAll={handleUploadAllPending}
             memoryProgress={memoryProgress}
             isLoggedIn={isLoggedIn}
             learningMode={learningMode}
