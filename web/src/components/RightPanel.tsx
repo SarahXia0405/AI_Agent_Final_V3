@@ -9,6 +9,7 @@ import { Textarea } from './ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { LogIn, LogOut, FileText, MessageSquare, Download, ClipboardList, Sparkles } from 'lucide-react';
 import type { User } from '../App';
+import { Download, ClipboardList, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Dialog,
@@ -156,12 +157,10 @@ export function RightPanel({
       </Card>
 
       {/* ✅ Actions：三按钮并排（同宽） */}
+      {/* Actions */}
       <Card className="p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <h3>Actions</h3>
-        </div>
-
-        {/* 关键：grid-cols-3 + 每个 Button w-full */}
+        <h3>Actions</h3>
+      
         <div className="grid grid-cols-3 gap-2">
           <Button
             variant="outline"
@@ -172,7 +171,7 @@ export function RightPanel({
           >
             <Download className="h-4 w-4" />
           </Button>
-
+      
           <Button
             variant="outline"
             className="w-full h-10 px-0"
@@ -182,7 +181,7 @@ export function RightPanel({
           >
             <ClipboardList className="h-4 w-4" />
           </Button>
-
+      
           <Button
             variant="outline"
             className="w-full h-10 px-0"
@@ -194,6 +193,7 @@ export function RightPanel({
           </Button>
         </div>
       </Card>
+
 
       <Separator />
 
