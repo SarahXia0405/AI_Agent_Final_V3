@@ -513,7 +513,6 @@ D) Cost reduction
                 <X className="h-5 w-5" />
               </Button>
             </div>
-
             <RightPanel
               user={user}
               onLogin={handleLogin}
@@ -524,6 +523,9 @@ D) Cost reduction
               setExportResult={setExportResult}
               resultType={resultType}
               setResultType={setResultType}
+              onExport={handleExport}
+              onQuiz={handleQuiz}
+              onSummary={handleSummary}
             />
           </aside>
         )}
