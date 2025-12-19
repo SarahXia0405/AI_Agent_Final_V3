@@ -246,6 +246,8 @@ export function ChatArea({
               onFileUpload={onFileUpload}
               onRemoveFile={onRemoveFile}
               onFileTypeChange={onFileTypeChange}
+              onUploadFile={(index) => onUploadFile?.(index)}      // 新增
+              onUploadAll={() => onUploadAll?.()}                 // 新增
               disabled={!isLoggedIn}
             />
             <MemoryLine progress={memoryProgress} />
