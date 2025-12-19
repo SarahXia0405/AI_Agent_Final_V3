@@ -468,7 +468,7 @@ D) Cost reduction
         <main className="flex-1 flex flex-col min-w-0">
           <ChatArea
             userId={userId}
-            user={user} // ✅ 让 ChatArea/Message 能拿到 name/id 做 feedback
+            docType={currentDocTypeForChat}
             messages={messages}
             onSendMessage={handleSendMessage}
             uploadedFiles={uploadedFiles}
@@ -480,7 +480,6 @@ D) Cost reduction
             memoryProgress={memoryProgress}
             isLoggedIn={isLoggedIn}
             learningMode={learningMode}
-            currentDocTypeForChat={currentDocTypeForChat} // ✅ 反馈也需要
             onClearConversation={handleClearConversation}
             onLearningModeChange={setLearningMode}
             spaceType={spaceType}
