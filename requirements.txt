@@ -10,3 +10,6 @@ langchain-openai
 python-docx
 pypdf
 python-pptx
+
+python-multipart>=0.0.9
+
