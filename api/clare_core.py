@@ -5,7 +5,7 @@ from typing import List, Dict, Tuple, Optional
 
 from docx import Document
 
-from config import (
+from .config import (
     client,
     DEFAULT_MODEL,
     EMBEDDING_MODEL,
