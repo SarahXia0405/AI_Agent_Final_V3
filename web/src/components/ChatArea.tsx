@@ -17,6 +17,11 @@ interface ChatAreaProps {
   onFileUpload: (files: File[]) => void;
   onRemoveFile: (index: number) => void;
   onFileTypeChange: (index: number, type: FileType) => void;
+
+  // ✅ 新增：只负责触发上传，不改变你现有结构
+  onUploadFile?: (index: number) => void;
+  onUploadAll?: () => void;
+
   memoryProgress: number;
   isLoggedIn: boolean;
   learningMode: LearningMode;
@@ -32,6 +37,11 @@ export function ChatArea({
   onFileUpload,
   onRemoveFile,
   onFileTypeChange,
+
+  // ✅ 新增
+  onUploadFile,
+  onUploadAll,
+
   memoryProgress,
   isLoggedIn,
   learningMode,
@@ -246,8 +256,8 @@ export function ChatArea({
               onFileUpload={onFileUpload}
               onRemoveFile={onRemoveFile}
               onFileTypeChange={onFileTypeChange}
-              onUploadFile={(index) => onUploadFile?.(index)}      // 新增
-              onUploadAll={() => onUploadAll?.()}                 // 新增
+              onUploadFile={onUploadFile}     // ✅ 新增：透传
+              onUploadAll={onUploadAll}       // ✅ 新增：透传
               disabled={!isLoggedIn}
             />
             <MemoryLine progress={memoryProgress} />
