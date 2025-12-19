@@ -5,6 +5,8 @@
 - 提取课程大纲 topics
 """
 
+from __future__ import annotations
+
 import os
 from typing import List
 
@@ -70,6 +72,7 @@ def parse_pptx_slides(path: str) -> List[str]:
             slide_texts.append("\n".join(lines))
 
     return slide_texts
+
 
 
 def extract_course_topics_from_file(file_obj, doc_type: str) -> List[str]:
