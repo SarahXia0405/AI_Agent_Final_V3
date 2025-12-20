@@ -1,7 +1,8 @@
 # api/server.py
 import os
 import time
-from typing import Dict, List, Optional
+import threading
+from typing import Dict, List, Optional, Any
 
 from fastapi import FastAPI, UploadFile, File, Form, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -22,7 +23,7 @@ from api.clare_core import (
     summarize_conversation,
 )
 
-# ✅ LangSmith (same idea as your Gradio app.py)
+# ✅ LangSmith
 try:
     from langsmith import Client
 except Exception:
@@ -40,9 +41,12 @@ WEB_DIST = os.path.abspath(os.path.join(API_DIR, "..", "web", "build"))
 WEB_INDEX = os.path.join(WEB_DIST, "index.html")
 WEB_ASSETS = os.path.join(WEB_DIST, "assets")
 
-# ✅ LangSmith dataset name (match what you used before)
 LS_DATASET_NAME = os.getenv("LS_DATASET_NAME", "clare_user_events").strip()
-LS_PROJECT = os.getenv("LANGSMITH_PROJECT", os.getenv("LANGCHAIN_PROJECT", "")).strip()  # optional
+LS_PROJECT = os.getenv("LANGSMITH_PROJECT", os.getenv("LANGCHAIN_PROJECT", "")).strip()
+
+# ✅ Profiling / Debug controls
+RETURN_LATENCY_BREAKDOWN = os.getenv("RETURN_LATENCY_BREAKDOWN", "1").strip() == "1"
+ASYNC_LANGSMITH_LOGGING = os.getenv("ASYNC_LANGSMITH_LOGGING", "1").strip() == "1"
 
 # ----------------------------
 # App
@@ -112,6 +116,31 @@ def _get_session(user_id: str) -> Dict:
 
 
 # ----------------------------
+# Profiling helpers
+# ----------------------------
+def _now_ms() -> float:
+    return time.perf_counter() * 1000.0
+
+
+class _Perf:
+    def __init__(self):
+        self.t0 = _now_ms()
+        self.marks: Dict[str, float] = {}
+
+    def mark(self, name: str):
+        self.marks[name] = _now_ms() - self.t0
+
+    def summary(self) -> Dict[str, Any]:
+        keys = list(self.marks.keys())
+        prev = 0.0
+        seg = {}
+        for k in keys:
+            seg[k] = self.marks[k] - prev
+            prev = self.marks[k]
+        return {"marks_ms": dict(self.marks), "segments_ms": seg, "total_ms": prev}
+
+
+# ----------------------------
 # LangSmith helpers
 # ----------------------------
 _ls_client = None
@@ -123,11 +152,9 @@ if Client is not None:
         _ls_client = None
 
 
-def _log_event_to_langsmith(data: Dict):
+def _log_event_to_langsmith_sync(data: Dict):
     """
-    Create an Example in LangSmith Dataset (clare_user_events).
-    Mimic your previous Gradio log_event behavior.
-
+    Create an Example in LangSmith Dataset.
     Inputs/Outputs show up as "Inputs" / "Reference Outputs".
     Everything else goes into metadata columns.
     """
@@ -143,7 +170,6 @@ def _log_event_to_langsmith(data: Dict):
         outputs = {"answer": data.get("answer", "")}
         metadata = {k: v for k, v in data.items() if k not in ("question", "answer")}
 
-        # helpful for filtering in UI
         if LS_PROJECT:
             metadata.setdefault("langsmith_project", LS_PROJECT)
 
@@ -155,6 +181,22 @@ def _log_event_to_langsmith(data: Dict):
         )
     except Exception as e:
         print("[langsmith] log failed:", repr(e))
+
+
+def _log_event_to_langsmith(data: Dict):
+    # ✅ Async mode: do not block API latency on network I/O
+    if not ASYNC_LANGSMITH_LOGGING:
+        _log_event_to_langsmith_sync(data)
+        return
+
+    if _ls_client is None:
+        return
+
+    def _runner():
+        _log_event_to_langsmith_sync(data)
+
+    t = threading.Thread(target=_runner, daemon=True)
+    t.start()
 
 
 # ----------------------------
@@ -189,14 +231,11 @@ class FeedbackReq(BaseModel):
     rating: str  # "helpful" | "not_helpful"
     assistant_message_id: Optional[str] = None
 
-    # what the user is rating
     assistant_text: str
     user_text: Optional[str] = ""
 
-    # optional free-text comment
     comment: Optional[str] = ""
 
-    # context for analysis
     refs: Optional[List[str]] = []
     learning_mode: Optional[str] = None
     doc_type: Optional[str] = None
@@ -220,6 +259,9 @@ def login(req: LoginReq):
 
 @app.post("/api/chat")
 def chat(req: ChatReq):
+    perf = _Perf()
+    perf.mark("start")
+
     user_id = (req.user_id or "").strip()
     msg = (req.message or "").strip()
     if not user_id:
@@ -237,14 +279,22 @@ def chat(req: ChatReq):
             "latency_ms": 0.0,
         }
 
+    # 1) language detect
     resolved_lang = detect_language(msg, req.language_preference)
+    perf.mark("language_detect_done")
 
+    # 2) state updates (cheap)
     sess["weaknesses"] = update_weaknesses_from_message(msg, sess["weaknesses"])
+    perf.mark("weakness_update_done")
+
     sess["cognitive_state"] = update_cognitive_state_from_message(msg, sess["cognitive_state"])
+    perf.mark("cognitive_update_done")
 
+    # 3) RAG retrieval (can be heavy if chunks huge)
     rag_context_text, rag_used_chunks = retrieve_relevant_chunks(msg, sess["rag_chunks"])
+    perf.mark("rag_retrieve_done")
 
-    start_ts = time.time()
+    # 4) LLM
     try:
         answer, new_history = chat_with_clare(
             message=msg,
@@ -262,7 +312,8 @@ def chat(req: ChatReq):
         print(f"[chat] error: {repr(e)}")
         return JSONResponse({"error": f"chat failed: {repr(e)}"}, status_code=500)
 
-    latency_ms = (time.time() - start_ts) * 1000.0
+    perf.mark("llm_done")
+
     sess["history"] = new_history
 
     refs = [
@@ -270,7 +321,10 @@ def chat(req: ChatReq):
         for c in (rag_used_chunks or [])
     ]
 
-    # ✅ log chat_turn to LangSmith (uses login name/id; NO hardcoding)
+    breakdown = perf.summary()
+    latency_ms_total = float(breakdown["total_ms"])
+
+    # 5) LangSmith log (async by default)
     _log_event_to_langsmith(
         {
             "experiment_id": "RESP_AI_W10",
@@ -278,7 +332,9 @@ def chat(req: ChatReq):
             "student_name": sess.get("name", ""),
             "event_type": "chat_turn",
             "timestamp": time.time(),
-            "latency_ms": latency_ms,
+            "latency_ms": latency_ms_total,
+            "latency_breakdown": breakdown,  # ✅ now visible in metadata
+
             "question": msg,
             "answer": answer,
             "model_name": sess["model_name"],
@@ -286,17 +342,26 @@ def chat(req: ChatReq):
             "learning_mode": req.learning_mode,
             "doc_type": req.doc_type,
             "refs": refs,
+
+            # ✅ helpful debug dimensions
+            "rag_used_chunks_count": len(rag_used_chunks or []),
+            "rag_context_chars": len(rag_context_text or ""),
+            "history_len": len(sess.get("history") or []),
         }
     )
+    perf.mark("langsmith_log_scheduled")
 
-    return {
+    resp = {
         "reply": answer,
         "session_status_md": render_session_status(
             req.learning_mode, sess["weaknesses"], sess["cognitive_state"]
         ),
         "refs": refs,
-        "latency_ms": latency_ms,
+        "latency_ms": latency_ms_total,
     }
+    if RETURN_LATENCY_BREAKDOWN:
+        resp["latency_breakdown"] = breakdown
+    return resp
 
 
 @app.post("/api/upload")
@@ -341,7 +406,6 @@ async def upload(
 
     status_md = f"✅ Loaded base reading + uploaded {doc_type} file."
 
-    # ✅ optional: log upload event
     _log_event_to_langsmith(
         {
             "experiment_id": "RESP_AI_W10",
@@ -373,7 +437,6 @@ def api_feedback(req: FeedbackReq):
     if rating not in ("helpful", "not_helpful"):
         return JSONResponse({"ok": False, "error": "Invalid rating"}, status_code=400)
 
-    # ✅ record feedback as its own event row in the SAME dataset
     _log_event_to_langsmith(
         {
             "experiment_id": "RESP_AI_W10",
@@ -456,4 +519,3 @@ def spa_fallback(full_path: str, request: Request):
         {"detail": "web/build not found. Build frontend first (web/build/index.html)."},
         status_code=500,
     )
-
