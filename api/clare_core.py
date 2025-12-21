@@ -1,4 +1,5 @@
 # api/clare_core.py
+import os
 import re
 import math
 from typing import List, Dict, Tuple, Optional
@@ -17,14 +18,12 @@ from .config import (
 from langsmith import traceable
 from langsmith.run_helpers import set_run_metadata
 
-
-# -----------------------------
-# Speed controls (token budget)
-# -----------------------------
-MAX_HISTORY_TURNS = 6          # 只带最近 N 轮（每轮=1个user+1个assistant）
-MAX_TOPICS = 8                 # syllabus topics 只带前 N 条
-MAX_WEAKNESSES = 3             # 只带最后 N 条
-MAX_RAG_CHARS_IN_PROMPT = 1200 # rag_context 再截断一次（双保险）
+# ----------------------------
+# Speed knobs
+# ----------------------------
+MAX_HISTORY_TURNS = int(os.getenv("CLARE_MAX_HISTORY_TURNS", "4"))  # was 6
+MAX_RAG_CHARS_IN_PROMPT = int(os.getenv("CLARE_MAX_RAG_CHARS", "600"))  # was 1200
+DEFAULT_MAX_OUTPUT_TOKENS = int(os.getenv("CLARE_MAX_OUTPUT_TOKENS", "450"))
 
 
 # ---------- syllabus 解析 ----------
@@ -44,20 +43,42 @@ def parse_syllabus_docx(file_path: str, max_lines: int = 15) -> List[str]:
     return topics
 
 
+# ---------- 简单“弱项”检测 ----------
 WEAKNESS_KEYWORDS = [
-    "don't understand", "do not understand", "not understand", "not sure", "confused",
-    "hard to", "difficult", "struggle",
-    "不会", "不懂", "看不懂", "搞不清", "很难",
+    "don't understand",
+    "do not understand",
+    "not understand",
+    "not sure",
+    "confused",
+    "hard to",
+    "difficult",
+    "struggle",
+    "不会",
+    "不懂",
+    "看不懂",
+    "搞不清",
+    "很难",
 ]
 
+# ---------- 简单“掌握”检测 ----------
 MASTERY_KEYWORDS = [
-    "got it", "makes sense", "now i see", "i see", "understand now", "clear now", "easy", "no problem",
-    "没问题", "懂了", "明白了", "清楚了",
+    "got it",
+    "makes sense",
+    "now i see",
+    "i see",
+    "understand now",
+    "clear now",
+    "easy",
+    "no problem",
+    "没问题",
+    "懂了",
+    "明白了",
+    "清楚了",
 ]
 
 
 def update_weaknesses_from_message(message: str, weaknesses: List[str]) -> List[str]:
-    lower_msg = message.lower()
+    lower_msg = (message or "").lower()
     if any(k in lower_msg for k in WEAKNESS_KEYWORDS):
         weaknesses = weaknesses or []
         weaknesses.append(message)
@@ -71,7 +92,7 @@ def update_cognitive_state_from_message(
     if state is None:
         state = {"confusion": 0, "mastery": 0}
 
-    lower_msg = message.lower()
+    lower_msg = (message or "").lower()
     if any(k in lower_msg for k in WEAKNESS_KEYWORDS):
         state["confusion"] = state.get("confusion", 0) + 1
     if any(k in lower_msg for k in MASTERY_KEYWORDS):
@@ -92,12 +113,13 @@ def describe_cognitive_state(state: Optional[Dict[str, int]]) -> str:
         return "mixed or uncertain cognitive state."
 
 
+# ---------- Session Memory ----------
 def build_session_memory_summary(
     history: List[Tuple[str, str]],
     weaknesses: Optional[List[str]],
     cognitive_state: Optional[Dict[str, int]],
-    max_questions: int = 4,
-    max_weaknesses: int = 3,
+    max_questions: int = 3,
+    max_weaknesses: int = 2,
 ) -> str:
     parts: List[str] = []
 
@@ -105,10 +127,11 @@ def build_session_memory_summary(
         recent_qs = [u for (u, _a) in history[-max_questions:]]
         trimmed_qs = []
         for q in recent_qs:
-            q = q.strip()
+            q = (q or "").strip()
             if len(q) > 120:
                 q = q[:117] + "..."
-            trimmed_qs.append(q)
+            if q:
+                trimmed_qs.append(q)
         if trimmed_qs:
             parts.append("Recent student questions: " + " | ".join(trimmed_qs))
 
@@ -116,33 +139,39 @@ def build_session_memory_summary(
         recent_weak = weaknesses[-max_weaknesses:]
         trimmed_weak = []
         for w in recent_weak:
-            w = w.strip()
+            w = (w or "").strip()
             if len(w) > 120:
                 w = w[:117] + "..."
-            trimmed_weak.append(w)
-        parts.append("Recent difficulties mentioned by the student: " + " | ".join(trimmed_weak))
+            if w:
+                trimmed_weak.append(w)
+        if trimmed_weak:
+            parts.append("Recent difficulties: " + " | ".join(trimmed_weak))
 
     if cognitive_state:
-        parts.append("Current cognitive state: " + describe_cognitive_state(cognitive_state))
+        parts.append("Cognitive state: " + describe_cognitive_state(cognitive_state))
 
     if not parts:
         return (
-            "No prior session memory. Treat this as early stage of the conversation; "
-            "start simple and ask a quick check-up question."
+            "No prior session memory. Start with a short explanation and ask a quick check-up question."
         )
 
     return " | ".join(parts)
 
 
+# ---------- 语言检测 ----------
 def detect_language(message: str, preference: str) -> str:
     if preference in ("English", "中文"):
         return preference
-    if re.search(r"[\u4e00-\u9fff]", message):
+    if re.search(r"[\u4e00-\u9fff]", message or ""):
         return "中文"
     return "English"
 
 
-def build_error_message(e: Exception, lang: str, op: str = "chat") -> str:
+def build_error_message(
+    e: Exception,
+    lang: str,
+    op: str = "chat",
+) -> str:
     if lang == "中文":
         prefix = {
             "chat": "抱歉，刚刚在和模型对话时出现了一点问题。",
@@ -159,6 +188,7 @@ def build_error_message(e: Exception, lang: str, op: str = "chat") -> str:
     return prefix_en + " Please try again in a moment or rephrase your request."
 
 
+# ---------- Session 状态展示 ----------
 def render_session_status(
     learning_mode: str,
     weaknesses: Optional[List[str]],
@@ -179,11 +209,9 @@ def render_session_status(
     return "\n".join(lines)
 
 
-# -----------------------
-# Similarity helpers (kept)
-# -----------------------
+# ---------- Similarity helpers ----------
 def _normalize_text(text: str) -> str:
-    text = text.lower().strip()
+    text = (text or "").lower().strip()
     text = re.sub(r"[^\w\s]", " ", text)
     text = re.sub(r"\s+", " ", text)
     return text
@@ -294,21 +322,23 @@ def safe_chat_completion(
     lang: str,
     op: str = "chat",
     temperature: float = 0.5,
+    max_tokens: Optional[int] = None,
 ) -> str:
     preferred_model = model_name or DEFAULT_MODEL
     last_error: Optional[Exception] = None
+    max_tokens = int(max_tokens or DEFAULT_MAX_OUTPUT_TOKENS)
 
     for attempt in range(2):
         current_model = preferred_model if attempt == 0 else DEFAULT_MODEL
-
         try:
             resp = client.chat.completions.create(
                 model=current_model,
                 messages=messages,
                 temperature=temperature,
+                max_tokens=max_tokens,
                 timeout=20,
             )
-            return resp.choices[0].message.content
+            return resp.choices[0].message.content or ""
         except Exception as e:
             print(
                 f"[safe_chat_completion][{op}] attempt {attempt+1} "
@@ -319,14 +349,6 @@ def safe_chat_completion(
                 break
 
     return build_error_message(last_error or Exception("unknown error"), lang, op)
-
-
-def _take_recent_history(history: List[Tuple[str, str]], max_turns: int) -> List[Tuple[str, str]]:
-    if not history:
-        return []
-    if max_turns <= 0:
-        return []
-    return history[-max_turns:]
 
 
 def build_messages(
@@ -340,81 +362,108 @@ def build_messages(
     cognitive_state: Optional[Dict[str, int]],
     rag_context: Optional[str] = None,
 ) -> List[Dict[str, str]]:
-    """
-    SPEED: reduce tokens by:
-    - one consolidated system message
-    - limit history turns
-    - limit topics / weaknesses
-    - truncate rag_context
-    """
-    trimmed_history = _take_recent_history(history, MAX_HISTORY_TURNS)
+    messages: List[Dict[str, str]] = [
+        {"role": "system", "content": CLARE_SYSTEM_PROMPT}
+    ]
 
-    topics = course_outline if course_outline else DEFAULT_COURSE_TOPICS
-    topics = (topics or [])[:MAX_TOPICS]
-    topics_text = " | ".join(topics)
-
-    weak_list = (weaknesses or [])[-MAX_WEAKNESSES:]
-    weak_text = " | ".join(weak_list) if weak_list else ""
-
-    session_memory_text = build_session_memory_summary(
-        history=trimmed_history,
-        weaknesses=weak_list,
-        cognitive_state=cognitive_state,
-    )
-
-    mode_instruction = LEARNING_MODE_INSTRUCTIONS.get(learning_mode, "")
-
-    # RAG context double-safety truncate
-    rag_block = ""
-    if rag_context:
-        rag_context = rag_context[:MAX_RAG_CHARS_IN_PROMPT]
-        rag_block = (
-            "\n\nRelevant excerpts (use as primary grounding; prefer excerpts if conflict):\n"
-            + rag_context
+    if learning_mode in LEARNING_MODE_INSTRUCTIONS:
+        mode_instruction = LEARNING_MODE_INSTRUCTIONS[learning_mode]
+        messages.append(
+            {
+                "role": "system",
+                "content": f"Current learning mode: {learning_mode}. {mode_instruction}",
+            }
         )
 
-    # Language directive
-    lang_line = ""
-    if language_preference == "English":
-        lang_line = "\nAnswer in English."
-    elif language_preference == "中文":
-        lang_line = "\n请用中文回答。"
+    topics = course_outline if course_outline else DEFAULT_COURSE_TOPICS
+    topics_text = " | ".join(topics)
+    messages.append(
+        {
+            "role": "system",
+            "content": (
+                "Here is the course syllabus context. Use this to stay aligned "
+                "with the course topics when answering: " + topics_text
+            ),
+        }
+    )
 
-    # Cognitive state directive (short)
-    cog_line = ""
+    if doc_type and doc_type != "Syllabus":
+        messages.append(
+            {
+                "role": "system",
+                "content": (
+                    f"The student also uploaded a {doc_type} document as supporting material."
+                ),
+            }
+        )
+
+    if weaknesses:
+        weak_text = " | ".join((weaknesses or [])[-4:])
+        messages.append(
+            {
+                "role": "system",
+                "content": (
+                    "Student struggles (recent). Be extra clear on these: " + weak_text
+                ),
+            }
+        )
+
     if cognitive_state:
         confusion = cognitive_state.get("confusion", 0)
         mastery = cognitive_state.get("mastery", 0)
         if confusion >= 2 and confusion >= mastery + 1:
-            cog_line = "\nStudent is under HIGH cognitive load: be concise, stepwise, concrete; check understanding."
+            messages.append(
+                {
+                    "role": "system",
+                    "content": (
+                        "Student under HIGH cognitive load. Use simpler language and shorter steps."
+                    ),
+                }
+            )
         elif mastery >= 2 and mastery >= confusion + 1:
-            cog_line = "\nStudent seems comfortable: you may go slightly deeper and connect concepts."
-        else:
-            cog_line = "\nStudent state is mixed: keep moderate pace and ask brief check questions."
+            messages.append(
+                {
+                    "role": "system",
+                    "content": (
+                        "Student comfortable. You may go slightly deeper and add a follow-up question."
+                    ),
+                }
+            )
 
-    # Doc type hint (short)
-    doc_line = ""
-    if doc_type and doc_type != "Syllabus":
-        doc_line = f"\nStudent uploaded supporting material: {doc_type}."
+    if language_preference == "English":
+        messages.append({"role": "system", "content": "Please answer in English."})
+    elif language_preference == "中文":
+        messages.append({"role": "system", "content": "请用中文回答学生的问题。"})
 
-    consolidated_system = (
-        CLARE_SYSTEM_PROMPT
-        + f"\n\nLearning mode: {learning_mode}. {mode_instruction}"
-        + f"\n\nCourse topics context: {topics_text}"
-        + (f"\nStudent difficulties (recent): {weak_text}" if weak_text else "\nStudent difficulties (recent): none")
-        + f"\nSession memory (this chat only): {session_memory_text}"
-        + doc_line
-        + cog_line
-        + lang_line
-        + rag_block
+    session_memory_text = build_session_memory_summary(
+        history=history,
+        weaknesses=weaknesses,
+        cognitive_state=cognitive_state,
+    )
+    messages.append(
+        {
+            "role": "system",
+            "content": "Session memory: " + session_memory_text,
+        }
     )
 
-    messages: List[Dict[str, str]] = [{"role": "system", "content": consolidated_system}]
+    if rag_context:
+        rc = rag_context[:MAX_RAG_CHARS_IN_PROMPT]
+        messages.append(
+            {
+                "role": "system",
+                "content": (
+                    "Relevant excerpts (use as primary grounding):\n\n" + rc
+                ),
+            }
+        )
 
-    for u, a in trimmed_history:
-        messages.append({"role": "user", "content": u})
-        if a is not None:
-            messages.append({"role": "assistant", "content": a})
+    # Only keep the last N turns for speed
+    trimmed_history = history[-MAX_HISTORY_TURNS:] if history else []
+    for user, assistant in trimmed_history:
+        messages.append({"role": "user", "content": user})
+        if assistant is not None:
+            messages.append({"role": "assistant", "content": assistant})
 
     messages.append({"role": "user", "content": user_message})
     return messages
@@ -460,6 +509,7 @@ def chat_with_clare(
         lang=language_preference,
         op="chat",
         temperature=0.5,
+        max_tokens=DEFAULT_MAX_OUTPUT_TOKENS,
     )
 
     history = history + [(message, answer)]
@@ -476,7 +526,7 @@ def export_conversation(
     lines: List[str] = []
     lines.append("# Clare – Conversation Export\n")
     lines.append(f"- Learning mode: **{learning_mode_val}**\n")
-    lines.append("- Course topics (short): " + "; ".join((course_outline or [])[:5]) + "\n")
+    lines.append("- Course topics (short): " + "; ".join(course_outline[:5]) + "\n")
     lines.append(f"- Cognitive state snapshot: {describe_cognitive_state(cognitive_state)}\n")
 
     if weaknesses:
@@ -493,55 +543,6 @@ def export_conversation(
     return "".join(lines)
 
 
-@traceable(run_type="chain", name="generate_quiz_from_history")
-def generate_quiz_from_history(
-    history: List[Tuple[str, str]],
-    course_outline: List[str],
-    weaknesses: List[str],
-    cognitive_state: Optional[Dict[str, int]],
-    model_name: str,
-    language_preference: str,
-) -> str:
-    conversation_text = ""
-    for user, assistant in history[-8:]:
-        conversation_text += f"Student: {user}\nClare: {assistant}\n"
-
-    topics_text = "; ".join((course_outline or [])[:8])
-    weakness_text = "; ".join((weaknesses or [])[-5:]) if weaknesses else "N/A"
-    cog_text = describe_cognitive_state(cognitive_state)
-
-    messages = [
-        {"role": "system", "content": CLARE_SYSTEM_PROMPT},
-        {
-            "role": "system",
-            "content": (
-                "Create a short concept quiz (3 questions). Mix MCQ and short-answer. "
-                "Then provide an Answer Key. Adjust difficulty to cognitive state."
-            ),
-        },
-        {"role": "system", "content": f"Course topics: {topics_text}"},
-        {"role": "system", "content": f"Student difficulties: {weakness_text}"},
-        {"role": "system", "content": f"Cognitive state: {cog_text}"},
-        {
-            "role": "user",
-            "content": "Recent conversation:\n\n" + conversation_text + "\n\nCreate the quiz now.",
-        },
-    ]
-
-    if language_preference == "中文":
-        messages.append({"role": "system", "content": "请用中文给出问题和答案。"})
-
-
-    quiz_text = safe_chat_completion(
-        model_name=model_name,
-        messages=messages,
-        lang=language_preference,
-        op="quiz",
-        temperature=0.5,
-    )
-    return quiz_text
-
-
 @traceable(run_type="chain", name="summarize_conversation")
 def summarize_conversation(
     history: List[Tuple[str, str]],
@@ -555,8 +556,8 @@ def summarize_conversation(
     for user, assistant in history[-10:]:
         conversation_text += f"Student: {user}\nClare: {assistant}\n"
 
-    topics_text = "; ".join((course_outline or [])[:8])
-    weakness_text = "; ".join((weaknesses or [])[-5:]) if weaknesses else "N/A"
+    topics_text = "; ".join(course_outline[:8])
+    weakness_text = "; ".join(weaknesses[-5:]) if weaknesses else "N/A"
     cog_text = describe_cognitive_state(cognitive_state)
 
     messages = [
@@ -564,22 +565,17 @@ def summarize_conversation(
         {
             "role": "system",
             "content": (
-                "Produce a concept-only summary in bullet points. "
-                "Include definitions, key ideas, examples, takeaways. No personal chatter."
+                "Produce a concept-only summary. Use bullet points. No off-topic text."
             ),
         },
         {"role": "system", "content": f"Course topics: {topics_text}"},
         {"role": "system", "content": f"Student difficulties: {weakness_text}"},
         {"role": "system", "content": f"Cognitive state: {cog_text}"},
-        {
-            "role": "user",
-            "content": "Recent conversation:\n\n" + conversation_text + "\n\nSummarize key concepts only.",
-        },
+        {"role": "user", "content": "Conversation:\n\n" + conversation_text},
     ]
 
     if language_preference == "中文":
-        messages.append({"role": "system", "content": "请用中文要点总结，只保留知识点，使用条目符号。"})
-
+        messages.append({"role": "system", "content": "请用中文输出要点总结（bullet points）。"})
 
     summary_text = safe_chat_completion(
         model_name=model_name,
@@ -587,5 +583,6 @@ def summarize_conversation(
         lang=language_preference,
         op="summary",
         temperature=0.4,
+        max_tokens=DEFAULT_MAX_OUTPUT_TOKENS,
     )
     return summary_text
