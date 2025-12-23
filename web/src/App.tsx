@@ -224,7 +224,6 @@ function App() {
 
     setUploadedFiles((prev) => [...prev, ...newFiles]);
 
-    // Minimal: immediately upload as "other"
     for (const f of files) {
       try {
         const r = await apiUpload({ user: asApiUser(user), file: f, fileType: 'other' });
@@ -240,12 +239,8 @@ function App() {
   };
 
   const handleFileTypeChange = async (index: number, type: FileType) => {
-    // Update local state
-    setUploadedFiles((prev) =>
-      prev.map((f, i) => (i === index ? { ...f, type } : f))
-    );
+    setUploadedFiles((prev) => prev.map((f, i) => (i === index ? { ...f, type } : f)));
 
-    // Re-upload the same file with new doc_type (simplest + reliable)
     if (!user) return;
     const target = uploadedFiles[index];
     if (!target) return;
@@ -299,7 +294,6 @@ function App() {
     }
   };
 
-  // Show login screen if user is not logged in
   if (!user) {
     return (
       <LoginScreen
@@ -308,7 +302,6 @@ function App() {
           try {
             await apiLogin(asApiUser(u));
           } catch (e: any) {
-            // chat can still work without this, but we surface it
             toast.error(e?.message ?? 'Login sync failed');
           }
         }}
@@ -425,6 +418,8 @@ function App() {
         {/* Main Chat Area */}
         <main className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
           <ChatArea
+            // ✅ NEW: pass ApiUser down so Message can submit feedback
+            user={asApiUser(user)}
             messages={messages}
             onSendMessage={handleSendMessage}
             uploadedFiles={uploadedFiles}
