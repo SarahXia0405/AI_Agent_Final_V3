@@ -288,8 +288,6 @@ class FeedbackReq(BaseModel):
     assistant_text: str
     user_text: Optional[str] = ""
 
-    tags: Optional[List[str]] = []  # ✅ NEW: user selected chips/tags
-
     comment: Optional[str] = ""
 
     refs: Optional[List[str]] = []
@@ -525,7 +523,6 @@ def api_feedback(req: FeedbackReq):
             "assistant_message_id": req.assistant_message_id,
             "question": (req.user_text or "").strip(),
             "answer": (req.assistant_text or "").strip(),
-            "tags": req.tags or [],  # ✅ NEW
             "comment": (req.comment or "").strip(),
             "refs": req.refs or [],
             "learning_mode": req.learning_mode,
