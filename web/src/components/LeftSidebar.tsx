@@ -40,17 +40,18 @@ export function LeftSidebar({
 }: LeftSidebarProps) {
   const [showLoginForm, setShowLoginForm] = useState(false);
   const [name, setName] = useState('');
-  const [emailOrId, setEmailOrId] = useState('');
+  const [email, setEmail] = useState('');
 
   const handleLogin = () => {
-    if (!name.trim() || !emailOrId.trim()) {
+    if (!name.trim() || !email.trim()) {
       toast.error('Please fill in all fields');
       return;
     }
-    onLogin({ name: name.trim(), email: emailOrId.trim() });
+
+    onLogin({ name: name.trim(), email: email.trim() });
     setShowLoginForm(false);
     setName('');
-    setEmailOrId('');
+    setEmail('');
     toast.success(`Welcome, ${name}!`);
   };
 
@@ -62,7 +63,6 @@ export function LeftSidebar({
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  // Use native event listeners to prevent scroll propagation
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
@@ -128,12 +128,12 @@ export function LeftSidebar({
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="emailOrId">Email / Student ID</Label>
+                    <Label htmlFor="email">Email / Student ID</Label>
                     <Input
-                      id="emailOrId"
-                      type="text"
-                      value={emailOrId}
-                      onChange={(e) => setEmailOrId(e.target.value)}
+                      id="email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
                       placeholder="Enter your email or ID"
                     />
                   </div>
@@ -168,7 +168,6 @@ export function LeftSidebar({
                   <Edit className="h-4 w-4" />
                 </Button>
               </div>
-
               <div className="text-xs text-muted-foreground">
                 ID: {user?.email ? user.email.split('@')[0] : ''}
               </div>
@@ -191,24 +190,15 @@ export function LeftSidebar({
       {/* Tabs */}
       <Tabs defaultValue="review" className="flex flex-col flex-1 min-h-0 overflow-hidden">
         <div className="px-4 pt-4">
-          {/* 强制一排：flex + 每个 trigger flex-1 */}
-          <TabsList className="w-full flex">
-            <TabsTrigger
-              value="review"
-              className="flex-1 px-2 text-xs whitespace-nowrap"
-            >
+          {/* 关键：TabsList 已在 ui/tabs.tsx 改成 w-full flex，这里只需要三等分 */}
+          <TabsList className="w-full">
+            <TabsTrigger value="review" className="flex-1 px-2 text-xs whitespace-nowrap">
               Smart Review
             </TabsTrigger>
-            <TabsTrigger
-              value="quiz"
-              className="flex-1 px-2 text-xs whitespace-nowrap"
-            >
+            <TabsTrigger value="quiz" className="flex-1 px-2 text-xs whitespace-nowrap">
               Personal Quiz
             </TabsTrigger>
-            <TabsTrigger
-              value="guide"
-              className="flex-1 px-2 text-xs whitespace-nowrap"
-            >
+            <TabsTrigger value="guide" className="flex-1 px-2 text-xs whitespace-nowrap">
               User Guide
             </TabsTrigger>
           </TabsList>
