@@ -1,4 +1,5 @@
 // web/src/lib/api.ts
+
 export type LearningMode = 'concept' | 'socratic' | 'exam' | 'assignment' | 'summary';
 export type Language = 'auto' | 'en' | 'zh';
 export type FileType = 'syllabus' | 'lecture-slides' | 'literature-review' | 'other';
@@ -35,6 +36,20 @@ async function mustJson<T>(res: Response): Promise<T> {
   throw new Error(`${res.status} ${res.statusText}${txt ? ` — ${txt}` : ''}`);
 }
 
+// -----------------------------
+// Helpers
+// -----------------------------
+function resolveDocType(docType?: FileType | string): string | undefined {
+  if (!docType) return undefined;
+
+  // If docType is one of FileType keys, map it; otherwise assume it's already backend-ready.
+  const mapped = (docTypeMap as Record<string, string>)[docType];
+  return mapped ?? docType;
+}
+
+// -----------------------------
+// Core APIs
+// -----------------------------
 export async function apiLogin(user: User) {
   const res = await fetch('/api/login', {
     method: 'POST',
@@ -49,7 +64,7 @@ export async function apiChat(params: {
   message: string;
   learningMode: LearningMode;
   language: Language;
-  docType?: string; // optional override
+  docType?: FileType | string; // optional override
 }) {
   const res = await fetch('/api/chat', {
     method: 'POST',
@@ -59,7 +74,7 @@ export async function apiChat(params: {
       message: params.message,
       learning_mode: modeMap[params.learningMode],
       language_preference: langMap[params.language],
-      doc_type: params.docType ?? 'Syllabus',
+      doc_type: resolveDocType(params.docType) ?? 'Syllabus',
     }),
   });
 
@@ -116,3 +131,70 @@ export async function apiSummary(params: {
   });
   return mustJson<{ markdown: string }>(res);
 }
+
+// -----------------------------
+// Feedback API (NEW)
+// -----------------------------
+export type FeedbackRating = 'helpful' | 'not_helpful';
+
+export interface FeedbackParams {
+  user: User;
+
+  rating: FeedbackRating;
+
+  // which assistant msg is being rated (optional but recommended)
+  assistantMessageId?: string;
+
+  // texts
+  assistantText: string;
+  userText?: string;
+
+  // UI details
+  tags?: string[]; // structured tags/chips
+  comment?: string; // free-text
+
+  // context
+  refs?: string[];
+  learningMode?: LearningMode;
+  docType?: FileType | string;
+
+  timestampMs?: number;
+}
+
+export async function apiFeedback(params: FeedbackParams) {
+  const payload: Record<string, unknown> = {
+    user_id: params.user.email,
+    rating: params.rating,
+
+    // Only include if present (avoid null noise)
+    ...(params.assistantMessageId ? { assistant_message_id: params.assistantMessageId } : {}),
+
+    assistant_text: params.assistantText,
+    user_text: (params.userText ?? '').trim(),
+
+    tags: params.tags ?? [],
+    comment: (params.comment ?? '').trim(),
+    refs: params.refs ?? [],
+
+    learning_mode: params.learningMode ? modeMap[params.learningMode] : undefined,
+    doc_type: resolveDocType(params.docType),
+
+    timestamp_ms: params.timestampMs ?? Date.now(),
+  };
+
+  // Remove undefined keys (extra safety; FastAPI pydantic will ignore missing but this keeps payload clean)
+  Object.keys(payload).forEach((k) => {
+    if (payload[k] === undefined) delete payload[k];
+  });
+
+  const res = await fetch('/api/feedback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  return mustJson<{ ok: boolean }>(res);
+}
+
+// Optional: export maps if other components need them
+export const _maps = { modeMap, langMap, docTypeMap };
