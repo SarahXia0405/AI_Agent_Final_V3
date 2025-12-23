@@ -47,7 +47,6 @@ export function LeftSidebar({
       toast.error('Please fill in all fields');
       return;
     }
-
     onLogin({ name: name.trim(), email: emailOrId.trim() });
     setShowLoginForm(false);
     setName('');
@@ -69,24 +68,20 @@ export function LeftSidebar({
     if (!container) return;
 
     const handleWheel = (e: WheelEvent) => {
-      // Always stop propagation to prevent scrolling other panels
       e.stopPropagation();
       e.stopImmediatePropagation();
 
-      // Only prevent default if we're at the boundaries
       const { scrollTop, scrollHeight, clientHeight } = container;
       const isScrollable = scrollHeight > clientHeight;
       const isAtTop = scrollTop === 0;
       const isAtBottom = scrollTop + clientHeight >= scrollHeight - 1;
 
-      // If scrolling up at top or down at bottom, prevent default to stop propagation
       if (isScrollable && ((isAtTop && e.deltaY < 0) || (isAtBottom && e.deltaY > 0))) {
         e.preventDefault();
       }
     };
 
     container.addEventListener('wheel', handleWheel, { passive: false, capture: true });
-
     return () => {
       container.removeEventListener('wheel', handleWheel, { capture: true } as any);
     };
@@ -132,19 +127,16 @@ export function LeftSidebar({
                       placeholder="Enter your name"
                     />
                   </div>
-
                   <div className="space-y-2">
                     <Label htmlFor="emailOrId">Email / Student ID</Label>
                     <Input
                       id="emailOrId"
-                      // IMPORTANT: allow non-email IDs
                       type="text"
                       value={emailOrId}
                       onChange={(e) => setEmailOrId(e.target.value)}
                       placeholder="Enter your email or ID"
                     />
                   </div>
-
                   <div className="flex gap-2">
                     <Button onClick={handleLogin} className="flex-1">
                       Enter
@@ -160,7 +152,6 @@ export function LeftSidebar({
             <div className="space-y-3">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2">
-                  {/* User Avatar */}
                   <img
                     src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
                       user?.email || ''
@@ -200,11 +191,26 @@ export function LeftSidebar({
       {/* Tabs */}
       <Tabs defaultValue="review" className="flex flex-col flex-1 min-h-0 overflow-hidden">
         <div className="px-4 pt-4">
-          {/* 3 tabs now */}
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="review">Smart Review</TabsTrigger>
-            <TabsTrigger value="quiz">Personal Quiz</TabsTrigger>
-            <TabsTrigger value="guide">User Guide</TabsTrigger>
+          {/* 强制一排：flex + 每个 trigger flex-1 */}
+          <TabsList className="w-full flex">
+            <TabsTrigger
+              value="review"
+              className="flex-1 px-2 text-xs whitespace-nowrap"
+            >
+              Smart Review
+            </TabsTrigger>
+            <TabsTrigger
+              value="quiz"
+              className="flex-1 px-2 text-xs whitespace-nowrap"
+            >
+              Personal Quiz
+            </TabsTrigger>
+            <TabsTrigger
+              value="guide"
+              className="flex-1 px-2 text-xs whitespace-nowrap"
+            >
+              User Guide
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -214,13 +220,11 @@ export function LeftSidebar({
 
         <TabsContent value="quiz" className="flex-1 mt-0 p-4 overflow-auto">
           <div className="space-y-4">
-            {/* Personal Quiz Header */}
             <div className="flex items-center gap-2">
               <BookOpen className="h-5 w-5 text-red-500" />
               <h3 className="text-base font-medium">Personal Quiz</h3>
             </div>
 
-            {/* Description */}
             <Card className="p-3 bg-muted/50 border-border">
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Clare analyzes your chat history and learning patterns to randomly select a personalized question that
@@ -228,13 +232,11 @@ export function LeftSidebar({
               </p>
             </Card>
 
-            {/* Test your memory button */}
             <Button
               className="w-full bg-red-500 hover:bg-red-600 text-white"
               size="sm"
               onClick={() => {
                 toast.success('Generating personalized quiz...');
-                // TODO: Implement quiz generation logic
               }}
             >
               Test your memory
@@ -242,7 +244,6 @@ export function LeftSidebar({
           </div>
         </TabsContent>
 
-        {/* NEW: User Guide as a tab */}
         <TabsContent value="guide" className="flex-1 mt-0 p-4 overflow-auto">
           <UserGuide />
         </TabsContent>
