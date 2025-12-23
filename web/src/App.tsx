@@ -1,3 +1,4 @@
+// web/src/App.tsx
 import React, { useState, useEffect } from 'react';
 import { Header } from './components/Header';
 import { LeftSidebar } from './components/LeftSidebar';
@@ -6,11 +7,23 @@ import { RightPanel } from './components/RightPanel';
 import { FloatingActionButtons } from './components/FloatingActionButtons';
 import { LoginScreen } from './components/LoginScreen';
 import { ProfileEditor } from './components/ProfileEditor';
-import { Menu, X, User } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { Toaster } from './components/ui/sonner';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
+
+import {
+  apiLogin,
+  apiChat,
+  apiUpload,
+  apiExport,
+  apiSummary,
+  type LearningMode,
+  type Language,
+  type FileType,
+  type User as ApiUser,
+} from './lib/api';
 
 export interface Message {
   id: string;
@@ -44,43 +57,48 @@ export interface Workspace {
   members?: GroupMember[];
 }
 
-export type FileType = 'syllabus' | 'lecture-slides' | 'literature-review' | 'other';
-
 export interface UploadedFile {
   file: File;
   type: FileType;
 }
-
-export type LearningMode = 'concept' | 'socratic' | 'exam' | 'assignment' | 'summary';
-export type Language = 'auto' | 'en' | 'zh';
 
 function App() {
   const [isDarkMode, setIsDarkMode] = useState(() => {
     const saved = localStorage.getItem('theme');
     return saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
   });
+
   const [user, setUser] = useState<User | null>(null);
+
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
       role: 'assistant',
-      content: "👋 Hi! I'm Clare, your AI teaching assistant. I'm here to help you learn through personalized tutoring. Feel free to ask me anything about the course materials, or upload your documents to get started!",
+      content:
+        "👋 Hi! I'm Clare, your AI teaching assistant. I'm here to help you learn through personalized tutoring. Feel free to ask me anything about the course materials, or upload your documents to get started!",
       timestamp: new Date(),
-    }
+    },
   ]);
+
   const [learningMode, setLearningMode] = useState<LearningMode>('concept');
   const [language, setLanguage] = useState<Language>('auto');
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
-  const [memoryProgress, setMemoryProgress] = useState(36);
+
+  // You can later wire this to /api/memoryline
+  const [memoryProgress] = useState(36);
+
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(false);
   const [leftPanelVisible, setLeftPanelVisible] = useState(true);
+
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
   const [rightPanelVisible, setRightPanelVisible] = useState(true);
+
   const [showProfileEditor, setShowProfileEditor] = useState(false);
+
   const [exportResult, setExportResult] = useState('');
   const [resultType, setResultType] = useState<'export' | 'quiz' | 'summary' | null>(null);
-  
-  // Mock group members
+
+  // Mock group members (still fine; AI responder uses backend now)
   const [groupMembers] = useState<GroupMember[]>([
     { id: 'clare', name: 'Clare AI', email: 'clare@ai.assistant', isAI: true },
     { id: '1', name: 'Sarah Johnson', email: 'sarah.j@university.edu' },
@@ -88,11 +106,9 @@ function App() {
     { id: '3', name: 'Emma Williams', email: 'emma.w@university.edu' },
   ]);
 
-  // Workspaces - individual workspace uses user's avatar, group workspaces use group avatars
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [currentWorkspaceId, setCurrentWorkspaceId] = useState<string>('individual');
 
-  // Initialize workspaces when user logs in
   useEffect(() => {
     if (user) {
       const userAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user.email)}`;
@@ -121,8 +137,7 @@ function App() {
     }
   }, [user, groupMembers]);
 
-  // Get current workspace
-  const currentWorkspace = workspaces.find(w => w.id === currentWorkspaceId) || workspaces[0];
+  const currentWorkspace = workspaces.find((w) => w.id === currentWorkspaceId) || workspaces[0];
   const spaceType: SpaceType = currentWorkspace?.type || 'individual';
 
   useEffect(() => {
@@ -130,156 +145,181 @@ function App() {
     localStorage.setItem('theme', isDarkMode ? 'dark' : 'light');
   }, [isDarkMode]);
 
-  const handleSendMessage = (content: string) => {
+  const asApiUser = (u: User): ApiUser => ({ name: u.name, email: u.email });
+
+  const handleSendMessage = async (content: string) => {
     if (!content.trim() || !user) return;
 
-    // In group mode, add sender info
-    const sender: GroupMember | undefined = spaceType === 'group' 
-      ? { id: user.email, name: user.name, email: user.email }
-      : undefined;
+    const sender: GroupMember | undefined =
+      spaceType === 'group'
+        ? { id: user.email, name: user.name, email: user.email }
+        : undefined;
 
     const userMessage: Message = {
-      id: Date.now().toString(),
+      id: crypto.randomUUID(),
       role: 'user',
       content,
       timestamp: new Date(),
       sender,
     };
 
-    setMessages(prev => [...prev, userMessage]);
+    setMessages((prev) => [...prev, userMessage]);
 
-    // In group mode, only respond if @Clare or @clare is mentioned
-    const shouldAIRespond = spaceType === 'individual' || 
-      content.toLowerCase().includes('@clare');
+    const shouldAIRespond = spaceType === 'individual' || content.toLowerCase().includes('@clare');
+    if (!shouldAIRespond) return;
 
-    if (shouldAIRespond) {
-      // Simulate AI response
-      setTimeout(() => {
-        const responses: Record<LearningMode, string> = {
-          concept: "Great question! Let me break this concept down for you. In Responsible AI, this relates to ensuring our AI systems are fair, transparent, and accountable. Would you like me to explain any specific aspect in more detail?",
-          socratic: "That's an interesting point! Let me ask you this: What do you think are the key ethical considerations when deploying AI systems? Take a moment to think about it.",
-          exam: "Let me test your understanding with a quick question: Which of the following is NOT a principle of Responsible AI? A) Fairness B) Transparency C) Profit Maximization D) Accountability",
-          assignment: "I can help you with that assignment! Let's break it down into manageable steps. First, what specific aspect are you working on?",
-          summary: "Here's a quick summary: Responsible AI focuses on developing and deploying AI systems that are ethical, fair, transparent, and accountable to society.",
-        };
+    const assistantId = crypto.randomUUID();
+    const assistantPlaceholder: Message = {
+      id: assistantId,
+      role: 'assistant',
+      content: 'Thinking...',
+      timestamp: new Date(),
+      sender: spaceType === 'group' ? groupMembers.find((m) => m.isAI) : undefined,
+    };
+    setMessages((prev) => [...prev, assistantPlaceholder]);
 
-        const assistantMessage: Message = {
-          id: (Date.now() + 1).toString(),
-          role: 'assistant',
-          content: responses[learningMode],
-          timestamp: new Date(),
-          references: ['Module 10, Section 2.3', 'Lecture Notes - Week 5'],
-          sender: spaceType === 'group' ? groupMembers.find(m => m.isAI) : undefined,
-        };
+    try {
+      const data = await apiChat({
+        user: asApiUser(user),
+        message: content,
+        learningMode,
+        language,
+        docType: 'Syllabus',
+      });
 
-        setMessages(prev => [...prev, assistantMessage]);
-      }, 1000);
+      const references =
+        (data.refs || [])
+          .map((r) => [r.source_file, r.section].filter(Boolean).join(' — '))
+          .filter(Boolean);
+
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantId
+            ? {
+                ...m,
+                content: data.reply || '',
+                references: references.length ? references : undefined,
+              }
+            : m
+        )
+      );
+    } catch (err: any) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantId
+            ? { ...m, content: `Sorry — request failed.\n${err?.message ?? String(err)}` }
+            : m
+        )
+      );
     }
   };
 
-  const handleFileUpload = (files: File[]) => {
-    const newFiles: UploadedFile[] = files.map(file => ({
+  const handleFileUpload = async (files: File[]) => {
+    if (!user) return;
+
+    const newFiles: UploadedFile[] = files.map((file) => ({
       file,
-      type: 'other' as FileType, // Default type
+      type: 'other',
     }));
-    setUploadedFiles(prev => [...prev, ...newFiles]);
+
+    setUploadedFiles((prev) => [...prev, ...newFiles]);
+
+    // Minimal: immediately upload as "other"
+    for (const f of files) {
+      try {
+        const r = await apiUpload({ user: asApiUser(user), file: f, fileType: 'other' });
+        toast.success(r.status_md || `Uploaded: ${f.name}`);
+      } catch (e: any) {
+        toast.error(e?.message ?? `Upload failed: ${f.name}`);
+      }
+    }
   };
 
   const handleRemoveFile = (index: number) => {
-    setUploadedFiles(prev => prev.filter((_, i) => i !== index));
+    setUploadedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleFileTypeChange = (index: number, type: FileType) => {
-    setUploadedFiles(prev => prev.map((file, i) => 
-      i === index ? { ...file, type } : file
-    ));
+  const handleFileTypeChange = async (index: number, type: FileType) => {
+    // Update local state
+    setUploadedFiles((prev) =>
+      prev.map((f, i) => (i === index ? { ...f, type } : f))
+    );
+
+    // Re-upload the same file with new doc_type (simplest + reliable)
+    if (!user) return;
+    const target = uploadedFiles[index];
+    if (!target) return;
+
+    try {
+      const r = await apiUpload({
+        user: asApiUser(user),
+        file: target.file,
+        fileType: type,
+      });
+      toast.success(r.status_md || `Updated type: ${target.file.name}`);
+    } catch (e: any) {
+      toast.error(e?.message ?? `Failed to update type: ${target.file.name}`);
+    }
   };
 
   const handleClearConversation = () => {
-    setMessages([{
-      id: '1',
-      role: 'assistant',
-      content: "👋 Hi! I'm Clare, your AI teaching assistant. I'm here to help you learn through personalized tutoring. Feel free to ask me anything about the course materials, or upload your documents to get started!",
-      timestamp: new Date(),
-    }]);
+    setMessages([
+      {
+        id: '1',
+        role: 'assistant',
+        content:
+          "👋 Hi! I'm Clare, your AI teaching assistant. I'm here to help you learn through personalized tutoring. Feel free to ask me anything about the course materials, or upload your documents to get started!",
+        timestamp: new Date(),
+      },
+    ]);
+    toast.success('Conversation cleared');
   };
 
-  const handleExport = () => {
-    const result = `# Conversation Export
-Date: ${new Date().toLocaleDateString()}
-Student: ${user?.name}
-
-## Summary
-This conversation covered key concepts in Module 10 – Responsible AI, including ethical considerations, fairness, transparency, and accountability in AI systems.
-
-## Key Takeaways
-1. Understanding the principles of Responsible AI
-2. Real-world applications and implications
-3. Best practices for ethical AI development
-
-Exported successfully! ✓`;
-    
-    setExportResult(result);
-    setResultType('export');
-    toast.success('Conversation exported!');
+  const handleExport = async () => {
+    if (!user) return;
+    try {
+      const r = await apiExport({ user: asApiUser(user), learningMode });
+      setExportResult(r.markdown || '');
+      setResultType('export');
+      toast.success('Conversation exported!');
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Export failed');
+    }
   };
 
-  const handleQuiz = () => {
-    const quiz = `# Micro-Quiz: Responsible AI
-
-**Question 1:** Which of the following is a key principle of Responsible AI?
-a) Profit maximization
-b) Transparency
-c) Rapid deployment
-d) Cost reduction
-
-**Question 2:** What is algorithmic fairness?
-(Short answer expected)
-
-**Question 3:** True or False: AI systems should always prioritize accuracy over fairness.
-
-Generate quiz based on your conversation!`;
-    
-    setExportResult(quiz);
-    setResultType('quiz');
-    toast.success('Quiz generated!');
-  };
-
-  const handleSummary = () => {
-    const summary = `# Learning Summary
-
-## Today's Session
-**Duration:** 25 minutes
-**Topics Covered:** 3
-**Messages Exchanged:** 12
-
-## Key Concepts Discussed
-• Principles of Responsible AI
-• Ethical considerations in AI development
-• Fairness and transparency in algorithms
-
-## Recommended Next Steps
-1. Review Module 10, Section 2.3
-2. Complete practice quiz on algorithmic fairness
-3. Read additional resources on AI ethics
-
-## Progress Update
-You've covered 65% of Module 10 content. Keep up the great work! 🎉`;
-    
-    setExportResult(summary);
-    setResultType('summary');
-    toast.success('Summary generated!');
+  const handleSummary = async () => {
+    if (!user) return;
+    try {
+      const r = await apiSummary({ user: asApiUser(user), learningMode, language });
+      setExportResult(r.markdown || '');
+      setResultType('summary');
+      toast.success('Summary generated!');
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Summary failed');
+    }
   };
 
   // Show login screen if user is not logged in
   if (!user) {
-    return <LoginScreen onLogin={setUser} />;
+    return (
+      <LoginScreen
+        onLogin={async (u) => {
+          setUser(u);
+          try {
+            await apiLogin(asApiUser(u));
+          } catch (e: any) {
+            // chat can still work without this, but we surface it
+            toast.error(e?.message ?? 'Login sync failed');
+          }
+        }}
+      />
+    );
   }
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <Toaster />
-      <Header 
+      <Header
         user={user}
         onMenuClick={() => setLeftSidebarOpen(!leftSidebarOpen)}
         onUserClick={() => setRightPanelOpen(!rightPanelOpen)}
@@ -291,25 +331,19 @@ You've covered 65% of Module 10 content. Keep up the great work! 🎉`;
         currentWorkspace={currentWorkspace}
         onWorkspaceChange={setCurrentWorkspaceId}
       />
+
       {showProfileEditor && user && (
-        <ProfileEditor
-          user={user}
-          onSave={setUser}
-          onClose={() => setShowProfileEditor(false)}
-        />
+        <ProfileEditor user={user} onSave={setUser} onClose={() => setShowProfileEditor(false)} />
       )}
 
-      <div 
+      <div
         className="flex-1 flex overflow-hidden"
-        onWheel={(e) => {
-          // Prevent wheel events from propagating to body
-          e.stopPropagation();
-        }}
+        onWheel={(e) => e.stopPropagation()}
         style={{ overscrollBehavior: 'none' }}
       >
         {/* Mobile Sidebar Toggle - Left */}
         {leftSidebarOpen && (
-          <div 
+          <div
             className="fixed inset-0 bg-black/50 z-40 lg:hidden"
             onClick={() => setLeftSidebarOpen(false)}
           />
@@ -317,10 +351,7 @@ You've covered 65% of Module 10 content. Keep up the great work! 🎉`;
 
         {/* Left Sidebar */}
         {leftPanelVisible ? (
-          <aside 
-            className="hidden lg:flex w-80 bg-card border-r border-border flex-col h-full min-h-0 relative"
-          >
-            {/* Toggle Button - Inside panel, right edge aligned to panel right edge */}
+          <aside className="hidden lg:flex w-80 bg-card border-r border-border flex-col h-full min-h-0 relative">
             <Button
               variant="secondary"
               size="icon"
@@ -346,7 +377,6 @@ You've covered 65% of Module 10 content. Keep up the great work! 🎉`;
             />
           </aside>
         ) : (
-          /* Toggle Button - When panel is closed, at left edge */
           <Button
             variant="secondary"
             size="icon"
@@ -359,7 +389,7 @@ You've covered 65% of Module 10 content. Keep up the great work! 🎉`;
         )}
 
         {/* Left Sidebar - Mobile */}
-        <aside 
+        <aside
           className={`
             fixed lg:hidden inset-y-0 left-0 z-50
             w-80 bg-card border-r border-border
@@ -373,11 +403,7 @@ You've covered 65% of Module 10 content. Keep up the great work! 🎉`;
         >
           <div className="p-4 border-b border-border flex justify-between items-center">
             <h3>Settings & Guide</h3>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setLeftSidebarOpen(false)}
-            >
+            <Button variant="ghost" size="icon" onClick={() => setLeftSidebarOpen(false)}>
               <X className="h-5 w-5" />
             </Button>
           </div>
@@ -416,19 +442,12 @@ You've covered 65% of Module 10 content. Keep up the great work! 🎉`;
 
         {/* Mobile Sidebar Toggle - Right */}
         {rightPanelOpen && (
-          <div 
-            className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-            onClick={() => setRightPanelOpen(false)}
-          />
+          <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setRightPanelOpen(false)} />
         )}
 
         {/* Right Panel */}
         {rightPanelVisible ? (
-          <aside 
-            className="hidden lg:flex w-80 bg-card border-l border-border flex-col min-h-0 relative"
-            style={{ height: 'calc(100vh - 4rem)' }}
-          >
-            {/* Toggle Button - Inside panel, left edge aligned to panel left edge */}
+          <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col min-h-0 relative" style={{ height: 'calc(100vh - 4rem)' }}>
             <Button
               variant="secondary"
               size="icon"
@@ -454,7 +473,6 @@ You've covered 65% of Module 10 content. Keep up the great work! 🎉`;
             />
           </aside>
         ) : (
-          /* Toggle Button - When panel is closed, at right edge */
           <Button
             variant="secondary"
             size="icon"
@@ -467,7 +485,7 @@ You've covered 65% of Module 10 content. Keep up the great work! 🎉`;
         )}
 
         {/* Right Panel - Mobile */}
-        <aside 
+        <aside
           className={`
             fixed lg:hidden inset-y-0 right-0 z-50
             w-80 bg-card border-l border-border
@@ -481,11 +499,7 @@ You've covered 65% of Module 10 content. Keep up the great work! 🎉`;
         >
           <div className="p-4 border-b border-border flex justify-between items-center">
             <h3>Account & Actions</h3>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setRightPanelOpen(false)}
-            >
+            <Button variant="ghost" size="icon" onClick={() => setRightPanelOpen(false)}>
               <X className="h-5 w-5" />
             </Button>
           </div>
