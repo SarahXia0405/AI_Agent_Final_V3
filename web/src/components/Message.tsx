@@ -25,6 +25,10 @@ import {
   type FeedbackRating,
 } from '../lib/api';
 
+// ✅ NEW: markdown rendering (bold/italic/lists) instead of showing literal ** **
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+
 interface MessageProps {
   key?: React.Key;
   message: MessageType;
@@ -142,9 +146,8 @@ export function Message({
     const userText = (getContextUserText ? getContextUserText() : '').trim();
 
     // refs: prefer explicit refs prop; fallback to message.references
-    const refsToSend = (refs && refs.length > 0)
-      ? refs
-      : (message.references ?? []);
+    const refsToSend =
+      refs && refs.length > 0 ? refs : (message.references ?? []);
 
     setSubmitting(true);
     try {
@@ -171,6 +174,49 @@ export function Message({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  // ✅ Render message content:
+  // - User messages keep plain text (optional; you can also markdown-render user if you want)
+  // - Assistant messages render Markdown (so **bold** and *italic* display correctly)
+  const renderContent = () => {
+    if (isUser) {
+      return <p className="whitespace-pre-wrap">{message.content}</p>;
+    }
+
+    return (
+      <div className="prose prose-sm max-w-none dark:prose-invert">
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          components={{
+            // keep spacing consistent with chat bubble
+            p: ({ children }) => <p className="whitespace-pre-wrap leading-relaxed mb-2 last:mb-0">{children}</p>,
+            ul: ({ children }) => <ul className="list-disc pl-5 my-2">{children}</ul>,
+            ol: ({ children }) => <ol className="list-decimal pl-5 my-2">{children}</ol>,
+            li: ({ children }) => <li className="my-1">{children}</li>,
+            strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+            em: ({ children }) => <em className="italic">{children}</em>,
+            code: ({ children }) => (
+              <code className="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10">
+                {children}
+              </code>
+            ),
+            pre: ({ children }) => (
+              <pre className="p-3 rounded-lg overflow-x-auto bg-black/5 dark:bg-white/10">
+                {children}
+              </pre>
+            ),
+            a: ({ children, href }) => (
+              <a className="underline" href={href} target="_blank" rel="noreferrer">
+                {children}
+              </a>
+            ),
+          }}
+        >
+          {message.content}
+        </ReactMarkdown>
+      </div>
+    );
   };
 
   return (
@@ -219,7 +265,7 @@ export function Message({
             ${isUser && !showSenderInfo ? 'bg-primary text-primary-foreground' : 'bg-muted'}
           `}
         >
-          <p className="whitespace-pre-wrap">{message.content}</p>
+          {renderContent()}
         </div>
 
         {/* References */}
