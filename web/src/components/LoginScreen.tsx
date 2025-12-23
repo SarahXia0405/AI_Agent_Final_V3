@@ -3,6 +3,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Card } from './ui/card';
+import { toast } from 'sonner';
 import clareAvatar from '../assets/dfe44dab3ad8cd93953eac4a3e68bd1a5f999653.png';
 import type { User } from '../App';
 
@@ -13,12 +14,39 @@ interface LoginScreenProps {
 export function LoginScreen({ onLogin }: LoginScreenProps) {
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [emailOrId, setEmailOrId] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (name.trim() && email.trim()) {
-      onLogin({ name: name.trim(), email: email.trim() });
+    const n = name.trim();
+    const uid = emailOrId.trim();
+
+    if (!n || !uid) return;
+
+    setSubmitting(true);
+    try {
+      // HF Space: same-origin call is correct (your FastAPI serves the SPA)
+      const resp = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: n, user_id: uid }),
+      });
+
+      const data = await resp.json().catch(() => ({}));
+
+      if (!resp.ok || !data?.ok) {
+        const msg = data?.error || `Login failed (HTTP ${resp.status})`;
+        throw new Error(msg);
+      }
+
+      // Keep your existing App flow: user = { name, email }
+      onLogin({ name: data.user?.name ?? n, email: data.user?.user_id ?? uid });
+      toast.success('Signed in');
+    } catch (err: any) {
+      toast.error(err?.message || 'Login failed');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -40,11 +68,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
           </div>
 
           {!showForm ? (
-            <Button 
-              onClick={() => setShowForm(true)} 
-              className="w-full"
-              size="lg"
-            >
+            <Button onClick={() => setShowForm(true)} className="w-full" size="lg">
               Sign In
             </Button>
           ) : (
@@ -57,30 +81,40 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Enter your name"
                   required
+                  disabled={submitting}
                 />
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="login-email">Email / Student ID</Label>
+                <Label htmlFor="login-userid">Email / Student ID</Label>
                 <Input
-                  id="login-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  id="login-userid"
+                  // IMPORTANT: allow non-email IDs
+                  type="text"
+                  value={emailOrId}
+                  onChange={(e) => setEmailOrId(e.target.value)}
                   placeholder="Enter your email or ID"
                   required
+                  disabled={submitting}
                 />
               </div>
+
               <div className="flex gap-2">
-                <Button type="submit" className="flex-1">
-                  Enter
+                <Button type="submit" className="flex-1" disabled={submitting}>
+                  {submitting ? 'Signing in…' : 'Enter'}
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setShowForm(false)}
+                  disabled={submitting}
                 >
                   Cancel
                 </Button>
+              </div>
+
+              <div className="text-xs text-muted-foreground">
+                This sign-in is for session identification only (name + ID), used to personalize tutoring and log events.
               </div>
             </form>
           )}
