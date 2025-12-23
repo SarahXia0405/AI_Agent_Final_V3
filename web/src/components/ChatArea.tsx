@@ -1,12 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Button } from './ui/button';
 import { Textarea } from './ui/textarea';
-import { Send, ArrowDown, AlertCircle, Trash2, Share2 } from 'lucide-react';
+import { Send, ArrowDown, Trash2, Share2 } from 'lucide-react';
 import { Message } from './Message';
 import { FileUploadArea } from './FileUploadArea';
-import { Alert, AlertDescription } from './ui/alert';
-import { Badge } from './ui/badge';
-import type { Message as MessageType, LearningMode, UploadedFile, FileType, SpaceType } from '../App';
+import type {
+  Message as MessageType,
+  LearningMode,
+  UploadedFile,
+  FileType,
+  SpaceType,
+  User as AppUser,
+} from '../App';
 import { toast } from 'sonner';
 import {
   DropdownMenu,
@@ -17,6 +22,9 @@ import {
 import clareAvatar from '../assets/dfe44dab3ad8cd93953eac4a3e68bd1a5f999653.png';
 
 interface ChatAreaProps {
+  // ✅ NEW: pass user in so Message can submit /api/feedback
+  user: AppUser | null;
+
   messages: MessageType[];
   onSendMessage: (content: string) => void;
   uploadedFiles: UploadedFile[];
@@ -32,6 +40,7 @@ interface ChatAreaProps {
 }
 
 export function ChatArea({
+  user,
   messages,
   onSendMessage,
   uploadedFiles,
@@ -102,7 +111,7 @@ export function ChatArea({
       toast.info('No conversation to clear');
       return;
     }
-    
+
     if (window.confirm('Are you sure you want to clear the conversation? This cannot be undone.')) {
       onClearConversation();
       toast.success('Conversation cleared');
@@ -114,25 +123,35 @@ export function ChatArea({
       toast.info('No conversation to share');
       return;
     }
-    
-    // Create a shareable text version of the conversation
+
     const conversationText = messages
-      .map(msg => `${msg.role === 'user' ? (msg.sender?.name ?? 'You') : 'Clare'}: ${msg.content}`)
+      .map((msg) => `${msg.role === 'user' ? (msg.sender?.name ?? 'You') : 'Clare'}: ${msg.content}`)
       .join('\n\n');
-    
-    // Copy to clipboard
-    navigator.clipboard.writeText(conversationText).then(() => {
-      toast.success('Conversation copied to clipboard!');
-    }).catch(() => {
-      toast.error('Failed to copy conversation');
-    });
+
+    navigator.clipboard
+      .writeText(conversationText)
+      .then(() => toast.success('Conversation copied to clipboard!'))
+      .catch(() => toast.error('Failed to copy conversation'));
+  };
+
+  // ✅ For feedback metadata: pick "current doc type" from last uploaded file (best-effort)
+  const currentDocType: FileType | undefined =
+    uploadedFiles && uploadedFiles.length > 0
+      ? uploadedFiles[uploadedFiles.length - 1].type
+      : undefined;
+
+  // ✅ Helper: find the nearest previous user message text for a given assistant message index
+  const getPrevUserText = (assistantIndex: number) => {
+    for (let i = assistantIndex - 1; i >= 0; i--) {
+      if (messages[i]?.role === 'user') return messages[i]?.content ?? '';
+    }
+    return '';
   };
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
-      {/* Chat Area with Floating Input */}
       <div className="flex-1 relative border-b-2 border-border min-h-0 flex flex-col">
-        {/* Action Buttons - Fixed at top right */}
+        {/* Action Buttons */}
         {messages.length > 1 && (
           <div className="absolute top-4 right-12 z-10 flex gap-2">
             <Button
@@ -159,37 +178,41 @@ export function ChatArea({
         )}
 
         {/* Messages Area */}
-        <div 
+        <div
           ref={scrollContainerRef}
           className="flex-1 overflow-y-auto overscroll-contain px-4 py-6 pb-36"
           style={{ overscrollBehavior: 'contain' }}
           onWheel={(e) => {
             const container = scrollContainerRef.current;
             if (!container) return;
-            
+
             const { scrollTop, scrollHeight, clientHeight } = container;
             const isScrollable = scrollHeight > clientHeight;
             const isAtTop = scrollTop === 0;
             const isAtBottom = scrollTop + clientHeight >= scrollHeight - 1;
 
-            // If scrolling up at top or down at bottom, prevent default to stop propagation
             if (isScrollable && ((isAtTop && e.deltaY < 0) || (isAtBottom && e.deltaY > 0))) {
               e.preventDefault();
             }
-            
+
             e.stopPropagation();
             e.nativeEvent.stopImmediatePropagation();
           }}
         >
           <div className="max-w-4xl mx-auto space-y-6">
-            {messages.map((message) => (
-              <Message 
-                key={message.id} 
-                message={message} 
+            {messages.map((message, idx) => (
+              <Message
+                key={message.id}
+                message={message}
                 showSenderInfo={spaceType === 'group'}
+                // ✅ NEW: props for feedback logging
+                user={user}
+                learningMode={learningMode}
+                docType={currentDocType}
+                getContextUserText={() => getPrevUserText(idx)}
               />
             ))}
-            
+
             {isTyping && (
               <div className="flex gap-3">
                 <div className="w-8 h-8 rounded-full overflow-hidden bg-white flex items-center justify-center flex-shrink-0">
@@ -197,19 +220,28 @@ export function ChatArea({
                 </div>
                 <div className="bg-muted rounded-2xl px-4 py-3">
                   <div className="flex gap-1">
-                    <div className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <div className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <div className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: '300ms' }} />
+                    <div
+                      className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce"
+                      style={{ animationDelay: '0ms' }}
+                    />
+                    <div
+                      className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce"
+                      style={{ animationDelay: '150ms' }}
+                    />
+                    <div
+                      className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce"
+                      style={{ animationDelay: '300ms' }}
+                    />
                   </div>
                 </div>
               </div>
             )}
-            
+
             <div ref={messagesEndRef} />
           </div>
         </div>
 
-        {/* Scroll to Bottom Button - Floating above input */}
+        {/* Scroll to Bottom Button */}
         {showScrollButton && (
           <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-20">
             <Button
@@ -228,7 +260,7 @@ export function ChatArea({
           <div className="max-w-4xl mx-auto px-4 py-4">
             <form onSubmit={handleSubmit}>
               <div className="relative">
-                {/* Mode Selector - ChatGPT style at bottom left */}
+                {/* Mode Selector */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -239,21 +271,12 @@ export function ChatArea({
                       type="button"
                     >
                       <span>{modeLabels[learningMode]}</span>
-                      <svg
-                        className="h-3 w-3 opacity-50"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M19 9l-7 7-7-7"
-                        />
+                      <svg className="h-3 w-3 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                       </svg>
                     </Button>
                   </DropdownMenuTrigger>
+
                   <DropdownMenuContent align="start" className="w-56">
                     <DropdownMenuItem
                       onClick={() => onLearningModeChange('concept')}
@@ -261,53 +284,47 @@ export function ChatArea({
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">Concept Explainer</span>
-                        <span className="text-xs text-muted-foreground">
-                          Get detailed explanations of concepts
-                        </span>
+                        <span className="text-xs text-muted-foreground">Get detailed explanations of concepts</span>
                       </div>
                     </DropdownMenuItem>
+
                     <DropdownMenuItem
                       onClick={() => onLearningModeChange('socratic')}
                       className={learningMode === 'socratic' ? 'bg-accent' : ''}
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">Socratic Tutor</span>
-                        <span className="text-xs text-muted-foreground">
-                          Learn through guided questions
-                        </span>
+                        <span className="text-xs text-muted-foreground">Learn through guided questions</span>
                       </div>
                     </DropdownMenuItem>
+
                     <DropdownMenuItem
                       onClick={() => onLearningModeChange('exam')}
                       className={learningMode === 'exam' ? 'bg-accent' : ''}
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">Exam Prep</span>
-                        <span className="text-xs text-muted-foreground">
-                          Practice with quiz questions
-                        </span>
+                        <span className="text-xs text-muted-foreground">Practice with quiz questions</span>
                       </div>
                     </DropdownMenuItem>
+
                     <DropdownMenuItem
                       onClick={() => onLearningModeChange('assignment')}
                       className={learningMode === 'assignment' ? 'bg-accent' : ''}
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">Assignment Helper</span>
-                        <span className="text-xs text-muted-foreground">
-                          Get help with assignments
-                        </span>
+                        <span className="text-xs text-muted-foreground">Get help with assignments</span>
                       </div>
                     </DropdownMenuItem>
+
                     <DropdownMenuItem
                       onClick={() => onLearningModeChange('summary')}
                       className={learningMode === 'summary' ? 'bg-accent' : ''}
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">Quick Summary</span>
-                        <span className="text-xs text-muted-foreground">
-                          Get concise summaries
-                        </span>
+                        <span className="text-xs text-muted-foreground">Get concise summaries</span>
                       </div>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -320,13 +337,14 @@ export function ChatArea({
                   placeholder={
                     isLoggedIn
                       ? spaceType === 'group'
-                        ? "Type a message... (mention @Clare to get AI assistance)"
-                        : "Ask Clare anything about the course..."
-                      : "Please log in on the right to start chatting..."
+                        ? 'Type a message... (mention @Clare to get AI assistance)'
+                        : 'Ask Clare anything about the course...'
+                      : 'Please log in on the right to start chatting...'
                   }
                   disabled={!isLoggedIn}
                   className="min-h-[80px] pl-4 pr-12 resize-none bg-background border-2 border-border"
                 />
+
                 <Button
                   type="submit"
                   size="icon"
