@@ -64,11 +64,12 @@ export function ChatArea({
     const container = scrollContainerRef.current;
     if (!container) return;
 
-    const top = container.scrollHeight - container.clientHeight;
+    const top = Math.max(0, container.scrollHeight - container.clientHeight);
+
     if (behavior === 'smooth') {
       container.scrollTo({ top, behavior: 'smooth' });
     } else {
-      // "auto" / "instant": set directly avoids scrollIntoView affecting outer containers
+      // "auto"/instant: set directly avoids scrollIntoView affecting outer containers
       container.scrollTop = top;
     }
   };
@@ -84,20 +85,20 @@ export function ChatArea({
 
       const nearBottom = distanceToBottom <= BOTTOM_THRESHOLD_PX;
       isNearBottomRef.current = nearBottom;
-
       setShowScrollButton(!nearBottom);
     };
 
+    // init
     handleScroll();
+
     container.addEventListener('scroll', handleScroll, { passive: true });
-    return () => container.removeEventListener('scroll', handleScroll as any);
+    return () => container.removeEventListener('scroll', handleScroll);
   }, []);
 
   // Auto-scroll only if user is already near bottom
   useEffect(() => {
-    if (isNearBottomRef.current) {
-      scrollToBottom('auto');
-    }
+    if (!isNearBottomRef.current) return;
+    requestAnimationFrame(() => scrollToBottom('auto'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages.length]);
 
@@ -107,11 +108,13 @@ export function ChatArea({
 
     onSendMessage(input);
     setInput('');
+
     setIsTyping(true);
     setTimeout(() => setIsTyping(false), 1500);
 
     // user just sent: treat as intent to stay at bottom
     isNearBottomRef.current = true;
+
     // allow DOM update then jump
     requestAnimationFrame(() => scrollToBottom('auto'));
   };
@@ -142,6 +145,8 @@ export function ChatArea({
     if (window.confirm('Are you sure you want to clear the conversation? This cannot be undone.')) {
       onClearConversation();
       toast.success('Conversation cleared');
+
+      isNearBottomRef.current = true;
       requestAnimationFrame(() => scrollToBottom('auto'));
     }
   };
@@ -169,7 +174,8 @@ export function ChatArea({
   };
 
   return (
-    <div className="h-full min-h-0 flex flex-col overflow-hidden">
+    // ✅ 用 flex-1 代替 h-full：更稳拿到父级高度，确保内部滚动生效
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
       {/* Top: messages + composer */}
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden border-b-2 border-border relative">
         {/* Top floating actions */}
@@ -200,17 +206,14 @@ export function ChatArea({
           </div>
         )}
 
-        {/* The ONLY scroll container */}
+        {/* ✅ The ONLY scroll container */}
         <div
           ref={scrollContainerRef}
           className={[
             'flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-6',
-            // optional: smoother iOS scroll + reduce scroll chaining issues
             'touch-pan-y',
           ].join(' ')}
-          style={{
-            WebkitOverflowScrolling: 'touch',
-          }}
+          style={{ WebkitOverflowScrolling: 'touch' }}
         >
           <div className="max-w-4xl mx-auto space-y-6">
             {messages.map((message, idx) => (
@@ -232,9 +235,18 @@ export function ChatArea({
                 </div>
                 <div className="bg-muted rounded-2xl px-4 py-3">
                   <div className="flex gap-1">
-                    <div className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <div className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <div className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: '300ms' }} />
+                    <div
+                      className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce"
+                      style={{ animationDelay: '0ms' }}
+                    />
+                    <div
+                      className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce"
+                      style={{ animationDelay: '150ms' }}
+                    />
+                    <div
+                      className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce"
+                      style={{ animationDelay: '300ms' }}
+                    />
                   </div>
                 </div>
               </div>
@@ -275,8 +287,18 @@ export function ChatArea({
                       type="button"
                     >
                       <span>{modeLabels[learningMode]}</span>
-                      <svg className="h-3 w-3 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                      <svg
+                        className="h-3 w-3 opacity-50"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M19 9l-7 7-7-7"
+                        />
                       </svg>
                     </Button>
                   </DropdownMenuTrigger>
@@ -288,7 +310,9 @@ export function ChatArea({
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">Concept Explainer</span>
-                        <span className="text-xs text-muted-foreground">Get detailed explanations of concepts</span>
+                        <span className="text-xs text-muted-foreground">
+                          Get detailed explanations of concepts
+                        </span>
                       </div>
                     </DropdownMenuItem>
 
@@ -298,7 +322,9 @@ export function ChatArea({
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">Socratic Tutor</span>
-                        <span className="text-xs text-muted-foreground">Learn through guided questions</span>
+                        <span className="text-xs text-muted-foreground">
+                          Learn through guided questions
+                        </span>
                       </div>
                     </DropdownMenuItem>
 
@@ -308,7 +334,9 @@ export function ChatArea({
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">Exam Prep</span>
-                        <span className="text-xs text-muted-foreground">Practice with quiz questions</span>
+                        <span className="text-xs text-muted-foreground">
+                          Practice with quiz questions
+                        </span>
                       </div>
                     </DropdownMenuItem>
 
@@ -318,7 +346,9 @@ export function ChatArea({
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">Assignment Helper</span>
-                        <span className="text-xs text-muted-foreground">Get help with assignments</span>
+                        <span className="text-xs text-muted-foreground">
+                          Get help with assignments
+                        </span>
                       </div>
                     </DropdownMenuItem>
 
@@ -328,7 +358,9 @@ export function ChatArea({
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">Quick Summary</span>
-                        <span className="text-xs text-muted-foreground">Get concise summaries</span>
+                        <span className="text-xs text-muted-foreground">
+                          Get concise summaries
+                        </span>
                       </div>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
