@@ -3107,13 +3107,12 @@ html {
   }
 }
 
+
 html, body, #root {
   height: 100%;
-  overflow: hidden;
 }
-
 body {
-  overscroll-behavior: none;
+  overflow: hidden; /* 页面不滚，滚动交给内部容器 */
 }
 
 
