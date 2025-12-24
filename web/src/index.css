@@ -3112,20 +3112,12 @@ html {
    ============================ */
 
 /* Lock the app to viewport height */
-html,
-body,
-#root {
+html, body, #root {
   height: 100%;
 }
 
-/* Prevent page from expanding / scrolling (scroll should happen inside ChatArea) */
 body {
-  margin: 0;
   overflow: hidden;
 }
 
-/* Optional but recommended: prevent iOS rubber-banding / overscroll */
-#root {
-  overflow: hidden;
-}
 
