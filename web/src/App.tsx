@@ -31,7 +31,7 @@ export interface Message {
   content: string;
   timestamp: Date;
   references?: string[];
-  sender?: GroupMember; // For group chat
+  sender?: GroupMember;
 }
 
 export interface User {
@@ -84,7 +84,6 @@ function App() {
   const [language, setLanguage] = useState<Language>('auto');
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
 
-  // You can later wire this to /api/memoryline
   const [memoryProgress] = useState(36);
 
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(false);
@@ -98,7 +97,6 @@ function App() {
   const [exportResult, setExportResult] = useState('');
   const [resultType, setResultType] = useState<'export' | 'quiz' | 'summary' | null>(null);
 
-  // Mock group members (still fine; AI responder uses backend now)
   const [groupMembers] = useState<GroupMember[]>([
     { id: 'clare', name: 'Clare AI', email: 'clare@ai.assistant', isAI: true },
     { id: '1', name: 'Sarah Johnson', email: 'sarah.j@university.edu' },
@@ -310,8 +308,10 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    // ✅ KEY: lock viewport height, so chat area can scroll internally
+    <div className="h-screen bg-background flex flex-col">
       <Toaster />
+
       <Header
         user={user}
         onMenuClick={() => setLeftSidebarOpen(!leftSidebarOpen)}
@@ -329,10 +329,11 @@ function App() {
         <ProfileEditor user={user} onSave={setUser} onClose={() => setShowProfileEditor(false)} />
       )}
 
+      {/* ✅ KEY: min-h-0 makes children shrinkable; overflow-hidden keeps scroll inside chat */}
       <div
-        className="flex-1 flex overflow-hidden"
+        className="flex-1 flex overflow-hidden min-h-0"
+        style={{ height: 'calc(100vh - 4rem)' }} // optional but very stable
         onWheel={(e) => e.stopPropagation()}
-        style={{ overscrollBehavior: 'none' }}
       >
         {/* Mobile Sidebar Toggle - Left */}
         {leftSidebarOpen && (
@@ -344,7 +345,7 @@ function App() {
 
         {/* Left Sidebar */}
         {leftPanelVisible ? (
-          <aside className="hidden lg:flex w-80 bg-card border-r border-border flex-col h-full min-h-0 relative">
+          <aside className="hidden lg:flex w-80 bg-card border-r border-border flex-col min-h-0 relative">
             <Button
               variant="secondary"
               size="icon"
@@ -355,6 +356,7 @@ function App() {
             >
               <ChevronLeft className="h-3 w-3" />
             </Button>
+
             <LeftSidebar
               learningMode={learningMode}
               language={language}
@@ -416,9 +418,9 @@ function App() {
         </aside>
 
         {/* Main Chat Area */}
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
           <ChatArea
-            // ✅ NEW: pass ApiUser down so Message can submit feedback
+            // ✅ pass ApiUser so feedback + logging works
             user={asApiUser(user)}
             messages={messages}
             onSendMessage={handleSendMessage}
@@ -437,12 +439,15 @@ function App() {
 
         {/* Mobile Sidebar Toggle - Right */}
         {rightPanelOpen && (
-          <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setRightPanelOpen(false)} />
+          <div
+            className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+            onClick={() => setRightPanelOpen(false)}
+          />
         )}
 
         {/* Right Panel */}
         {rightPanelVisible ? (
-          <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col min-h-0 relative" style={{ height: 'calc(100vh - 4rem)' }}>
+          <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col min-h-0 relative">
             <Button
               variant="secondary"
               size="icon"
@@ -453,6 +458,7 @@ function App() {
             >
               <ChevronRight className="h-3 w-3" />
             </Button>
+
             <RightPanel
               user={user}
               onLogin={setUser}
@@ -513,7 +519,6 @@ function App() {
           />
         </aside>
 
-        {/* Floating Action Buttons - Desktop only, when panel is closed */}
         {!rightPanelVisible && (
           <FloatingActionButtons
             user={user}
