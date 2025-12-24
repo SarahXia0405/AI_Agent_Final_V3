@@ -3107,10 +3107,6 @@ html {
   }
 }
 
-/* ============================
-   App Layout Fix: keep scroll inside ChatArea only
-   ============================ */
-
 html, body, #root {
   height: 100%;
   overflow: hidden;
