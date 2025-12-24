@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Button } from './ui/button';
 import {
   Copy,
@@ -16,7 +16,11 @@ import type { Message as MessageType } from '../App';
 import { toast } from 'sonner';
 import clareAvatar from '../assets/dfe44dab3ad8cd93953eac4a3e68bd1a5f999653.png';
 
-// Feedback API
+// ✅ Markdown rendering (NEW)
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+
+// ✅ NEW: call backend feedback API
 import {
   apiFeedback,
   type User as ApiUser,
@@ -25,22 +29,28 @@ import {
   type FeedbackRating,
 } from '../lib/api';
 
-// Markdown rendering
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-
 interface MessageProps {
-  key?: React.Key;
   message: MessageType;
-  showSenderInfo?: boolean;
+  showSenderInfo?: boolean; // For group chat mode
 
+  // ✅ NEW (recommended) — for logging feedback correctly
   user?: ApiUser | null;
+
+  // context (optional but useful for metadata)
   learningMode?: ApiLearningMode;
   docType?: ApiFileType | string;
+
+  // optional: supply refs (if your message.references is not the same as backend refs)
   refs?: string[];
+
+  /**
+   * Optional: provide the user question that led to this assistant message.
+   * Best practice: parent passes a function that finds previous user message.
+   */
   getContextUserText?: () => string;
 }
 
+// 反馈标签选项
 const FEEDBACK_TAGS: Record<FeedbackRating, string[]> = {
   not_helpful: [
     'Code was incorrect',
@@ -58,17 +68,11 @@ const FEEDBACK_TAGS: Record<FeedbackRating, string[]> = {
   ],
 };
 
-// ✅ minimal “unescape” to fix backend returning \*\*bold\*\* or \*italic\*
-// - Only touches \* and \_
-// - Leaves everything else intact
-function normalizeMarkdown(s: string) {
-  if (!s) return '';
-  return s.replace(/\\\*/g, '*').replace(/\\_/g, '_');
-}
-
 export function Message({
   message,
   showSenderInfo = false,
+
+  // NEW
   user = null,
   learningMode,
   docType,
@@ -79,6 +83,8 @@ export function Message({
   const [copied, setCopied] = useState(false);
   const [referencesOpen, setReferencesOpen] = useState(false);
   const [showFeedbackArea, setShowFeedbackArea] = useState(false);
+
+  // ✅ unify to backend enum
   const [feedbackType, setFeedbackType] = useState<FeedbackRating | null>(null);
 
   const [feedbackText, setFeedbackText] = useState('');
@@ -86,12 +92,6 @@ export function Message({
   const [submitting, setSubmitting] = useState(false);
 
   const isUser = message.role === 'user';
-
-  const md = useMemo(() => {
-    // ✅ ONLY assistant needs markdown rendering
-    if (isUser) return '';
-    return normalizeMarkdown(message.content || '');
-  }, [isUser, message.content]);
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(message.content);
@@ -102,6 +102,7 @@ export function Message({
 
   const handleFeedbackClick = (type: FeedbackRating) => {
     if (feedback === type) {
+      // clicked same state -> collapse + reset detail
       setFeedback(null);
       setShowFeedbackArea(false);
       setFeedbackType(null);
@@ -109,6 +110,8 @@ export function Message({
       setSelectedTags([]);
       return;
     }
+
+    // open feedback area
     setFeedback(type);
     setFeedbackType(type);
     setShowFeedbackArea(true);
@@ -119,6 +122,7 @@ export function Message({
     setFeedbackType(null);
     setFeedbackText('');
     setSelectedTags([]);
+    // do NOT reset feedback (keeps thumbs state)
   };
 
   const handleTagToggle = (tag: string) => {
@@ -130,6 +134,7 @@ export function Message({
   const handleFeedbackSubmit = async () => {
     if (!feedbackType) return;
 
+    // If not logged in / no user, we cannot attribute feedback to a student_id
     if (!user?.email) {
       toast.error('Please login to submit feedback.');
       return;
@@ -137,14 +142,17 @@ export function Message({
 
     const assistantText = (message.content || '').trim();
     const userText = (getContextUserText ? getContextUserText() : '').trim();
-    const refsToSend = refs && refs.length > 0 ? refs : (message.references ?? []);
+
+    // refs: prefer explicit refs prop; fallback to message.references
+    const refsToSend =
+      refs && refs.length > 0 ? refs : (message.references ?? []);
 
     setSubmitting(true);
     try {
       await apiFeedback({
         user,
         rating: feedbackType,
-        assistantMessageId: message.id,
+        assistantMessageId: message.id, // recommended
         assistantText,
         userText,
         tags: selectedTags,
@@ -157,6 +165,7 @@ export function Message({
 
       toast.success('Thanks — feedback recorded.');
       handleFeedbackClose();
+      // keep thumbs state
     } catch (e: any) {
       console.error('[feedback] submit failed:', e);
       toast.error(e?.message ? `Feedback failed: ${e.message}` : 'Feedback failed.');
@@ -193,7 +202,7 @@ export function Message({
       ) : null}
 
       <div className={`flex flex-col gap-2 max-w-[80%] ${isUser && !showSenderInfo ? 'items-end' : 'items-start'}`}>
-        {/* Sender name */}
+        {/* Sender name in group chat */}
         {showSenderInfo && message.sender && (
           <div className="flex items-center gap-2 px-1">
             <span className="text-xs">{message.sender.name}</span>
@@ -205,52 +214,33 @@ export function Message({
           </div>
         )}
 
-        {/* Bubble */}
         <div
           className={`
             rounded-2xl px-4 py-3
             ${isUser && !showSenderInfo ? 'bg-primary text-primary-foreground' : 'bg-muted'}
           `}
         >
+          {/* ✅ KEY FIX: assistant uses Markdown renderer */}
           {isUser ? (
             <p className="whitespace-pre-wrap">{message.content}</p>
           ) : (
-            <>
-              {/* ✅ VISUAL BUILD MARKER: if you see this "MD" badge, HF is using the new build */}
-              <div className="mb-2">
-                <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-                  MD
-                </Badge>
-              </div>
-
-              <div className="prose prose-sm max-w-none dark:prose-invert">
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={{
-                    p: ({ children }) => (
-                      <p className="whitespace-pre-wrap leading-relaxed mb-2 last:mb-0">{children}</p>
-                    ),
-                    ul: ({ children }) => <ul className="list-disc pl-5 my-2">{children}</ul>,
-                    ol: ({ children }) => <ol className="list-decimal pl-5 my-2">{children}</ol>,
-                    li: ({ children }) => <li className="my-1">{children}</li>,
-                    strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
-                    em: ({ children }) => <em className="italic">{children}</em>,
-                    code: ({ children }) => (
-                      <code className="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10">
-                        {children}
-                      </code>
-                    ),
-                    pre: ({ children }) => (
-                      <pre className="p-3 rounded-lg overflow-x-auto bg-black/5 dark:bg-white/10">
-                        {children}
-                      </pre>
-                    ),
-                  }}
-                >
-                  {md}
-                </ReactMarkdown>
-              </div>
-            </>
+            <div className="prose prose-sm max-w-none dark:prose-invert">
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                components={{
+                  // keep line breaks looking natural in chat bubbles
+                  p: ({ children }) => <p className="whitespace-pre-wrap">{children}</p>,
+                  // code blocks + inline code styling
+                  code: ({ className, children }) => (
+                    <code className={className ? className : 'px-1 py-0.5 rounded bg-black/5 dark:bg-white/10'}>
+                      {children}
+                    </code>
+                  ),
+                }}
+              >
+                {message.content}
+              </ReactMarkdown>
+            </div>
           )}
         </div>
 
@@ -273,7 +263,7 @@ export function Message({
           </Collapsible>
         )}
 
-        {/* Actions */}
+        {/* Message Actions */}
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="sm" className="h-7 gap-1" onClick={handleCopy}>
             {copied ? (
@@ -328,6 +318,7 @@ export function Message({
               </Button>
             </div>
 
+            {/* Tags */}
             <div className="flex flex-wrap gap-2 mb-4">
               {FEEDBACK_TAGS[feedbackType].map((tag) => (
                 <Button
@@ -342,6 +333,7 @@ export function Message({
               ))}
             </div>
 
+            {/* Comment box */}
             <Textarea
               className="min-h-[60px] mb-4 bg-white dark:bg-gray-900"
               value={feedbackText}
@@ -349,6 +341,7 @@ export function Message({
               placeholder="Additional feedback (optional)..."
             />
 
+            {/* Submit */}
             <div className="flex justify-end gap-2">
               <Button variant="outline" size="sm" onClick={handleFeedbackClose} disabled={submitting}>
                 Cancel
