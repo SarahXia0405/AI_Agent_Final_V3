@@ -329,9 +329,11 @@ function App() {
         <ProfileEditor user={user} onSave={setUser} onClose={() => setShowProfileEditor(false)} />
       )}
 
-      {/* ✅ 关键：下面这个区域用 flex-1 + min-h-0 + overflow-hidden，
-          不再用 calc(100vh - 4rem) */}
-      <div className="flex-1 flex min-h-0 overflow-hidden">
+      <div
+        className="flex-1 flex overflow-hidden min-h-0"
+        style={{ height: 'calc(100vh - 4rem)' }}
+      >
+
         {/* Mobile Sidebar Toggle - Left */}
         {leftSidebarOpen && (
           <div
