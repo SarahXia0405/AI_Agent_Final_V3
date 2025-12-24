@@ -82,7 +82,6 @@ function App() {
   const [learningMode, setLearningMode] = useState<LearningMode>('concept');
   const [language, setLanguage] = useState<Language>('auto');
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
-
   const [memoryProgress] = useState(36);
 
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(false);
@@ -110,12 +109,7 @@ function App() {
     if (user) {
       const userAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user.email)}`;
       setWorkspaces([
-        {
-          id: 'individual',
-          name: 'My Space',
-          type: 'individual',
-          avatar: userAvatar,
-        },
+        { id: 'individual', name: 'My Space', type: 'individual', avatar: userAvatar },
         {
           id: 'group-1',
           name: 'CS 101 Study Group',
@@ -148,9 +142,7 @@ function App() {
     if (!content.trim() || !user) return;
 
     const sender: GroupMember | undefined =
-      spaceType === 'group'
-        ? { id: user.email, name: user.name, email: user.email }
-        : undefined;
+      spaceType === 'group' ? { id: user.email, name: user.name, email: user.email } : undefined;
 
     const userMessage: Message = {
       id: crypto.randomUUID(),
@@ -166,14 +158,16 @@ function App() {
     if (!shouldAIRespond) return;
 
     const assistantId = crypto.randomUUID();
-    const assistantPlaceholder: Message = {
-      id: assistantId,
-      role: 'assistant',
-      content: 'Thinking...',
-      timestamp: new Date(),
-      sender: spaceType === 'group' ? groupMembers.find((m) => m.isAI) : undefined,
-    };
-    setMessages((prev) => [...prev, assistantPlaceholder]);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: assistantId,
+        role: 'assistant',
+        content: 'Thinking...',
+        timestamp: new Date(),
+        sender: spaceType === 'group' ? groupMembers.find((m) => m.isAI) : undefined,
+      },
+    ]);
 
     try {
       const data = await apiChat({
@@ -192,20 +186,14 @@ function App() {
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantId
-            ? {
-                ...m,
-                content: data.reply || '',
-                references: references.length ? references : undefined,
-              }
+            ? { ...m, content: data.reply || '', references: references.length ? references : undefined }
             : m
         )
       );
     } catch (err: any) {
       setMessages((prev) =>
         prev.map((m) =>
-          m.id === assistantId
-            ? { ...m, content: `Sorry — request failed.\n${err?.message ?? String(err)}` }
-            : m
+          m.id === assistantId ? { ...m, content: `Sorry — request failed.\n${err?.message ?? String(err)}` } : m
         )
       );
     }
@@ -214,11 +202,7 @@ function App() {
   const handleFileUpload = async (files: File[]) => {
     if (!user) return;
 
-    const newFiles: UploadedFile[] = files.map((file) => ({
-      file,
-      type: 'other',
-    }));
-
+    const newFiles: UploadedFile[] = files.map((file) => ({ file, type: 'other' }));
     setUploadedFiles((prev) => [...prev, ...newFiles]);
 
     for (const f of files) {
@@ -243,11 +227,7 @@ function App() {
     if (!target) return;
 
     try {
-      const r = await apiUpload({
-        user: asApiUser(user),
-        file: target.file,
-        fileType: type,
-      });
+      const r = await apiUpload({ user: asApiUser(user), file: target.file, fileType: type });
       toast.success(r.status_md || `Updated type: ${target.file.name}`);
     } catch (e: any) {
       toast.error(e?.message ?? `Failed to update type: ${target.file.name}`);
@@ -307,7 +287,6 @@ function App() {
   }
 
   return (
-    // 全局不滚：滚动只发生在 ChatArea 的 messages 列表
     <div className="h-dvh bg-background flex flex-col overflow-hidden">
       <Toaster />
 
@@ -328,21 +307,18 @@ function App() {
         <ProfileEditor user={user} onSave={setUser} onClose={() => setShowProfileEditor(false)} />
       )}
 
-      {/* Header 下方的内容区：必须 min-h-0 + overflow-hidden */}
+      {/* ✅ 关键：这里必须 min-h-0，才能把可用高度传下去 */}
       <div className="flex-1 min-h-0 overflow-hidden">
-        {/* 三栏：不滚动容器，只做高度约束 */}
-        <div className="h-full flex min-h-0 overflow-hidden">
-          {/* Mobile Overlay - Left */}
+        {/* ✅ 三栏用 grid：中间列 minmax(0,1fr) 最稳 */}
+        <div className="h-full min-h-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[20rem_minmax(0,1fr)_20rem]">
+          {/* Left overlay (mobile) */}
           {leftSidebarOpen && (
-            <div
-              className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-              onClick={() => setLeftSidebarOpen(false)}
-            />
+            <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setLeftSidebarOpen(false)} />
           )}
 
-          {/* Left Sidebar (Desktop) — 不滚动 */}
+          {/* Left (desktop) */}
           {leftPanelVisible ? (
-            <aside className="hidden lg:flex w-80 bg-card border-r border-border flex-col min-h-0 overflow-hidden relative">
+            <aside className="hidden lg:flex bg-card border-r border-border min-h-0 overflow-hidden relative">
               <Button
                 variant="secondary"
                 size="icon"
@@ -354,19 +330,21 @@ function App() {
                 <ChevronLeft className="h-3 w-3" />
               </Button>
 
-              <LeftSidebar
-                learningMode={learningMode}
-                language={language}
-                onLearningModeChange={setLearningMode}
-                onLanguageChange={setLanguage}
-                spaceType={spaceType}
-                groupMembers={groupMembers}
-                user={user}
-                onLogin={setUser}
-                onLogout={() => setUser(null)}
-                isLoggedIn={!!user}
-                onEditProfile={() => setShowProfileEditor(true)}
-              />
+              <div className="flex-1 min-h-0 overflow-hidden">
+                <LeftSidebar
+                  learningMode={learningMode}
+                  language={language}
+                  onLearningModeChange={setLearningMode}
+                  onLanguageChange={setLanguage}
+                  spaceType={spaceType}
+                  groupMembers={groupMembers}
+                  user={user}
+                  onLogin={setUser}
+                  onLogout={() => setUser(null)}
+                  isLoggedIn={!!user}
+                  onEditProfile={() => setShowProfileEditor(true)}
+                />
+              </div>
             </aside>
           ) : (
             <Button
@@ -380,7 +358,7 @@ function App() {
             </Button>
           )}
 
-          {/* Left Sidebar (Mobile) */}
+          {/* Left (mobile) */}
           <aside
             className={`
               fixed lg:hidden top-16 bottom-0 left-0 z-50
@@ -396,53 +374,50 @@ function App() {
                 <X className="h-5 w-5" />
               </Button>
             </div>
-            <LeftSidebar
-              learningMode={learningMode}
-              language={language}
-              onLearningModeChange={setLearningMode}
-              onLanguageChange={setLanguage}
-              spaceType={spaceType}
-              groupMembers={groupMembers}
-              user={user}
-              onLogin={setUser}
-              onLogout={() => setUser(null)}
-              isLoggedIn={!!user}
-              onEditProfile={() => setShowProfileEditor(true)}
-            />
-          </aside>
-
-          {/* Center — 关键：给 ChatArea 一个确定高度（flex-1 + min-h-0），并且这里不滚动 */}
-          <main className="flex-1 min-w-0 min-h-0 overflow-hidden flex flex-col">
             <div className="flex-1 min-h-0 overflow-hidden">
-              <ChatArea
-                user={asApiUser(user)}
-                messages={messages}
-                onSendMessage={handleSendMessage}
-                uploadedFiles={uploadedFiles}
-                onFileUpload={handleFileUpload}
-                onRemoveFile={handleRemoveFile}
-                onFileTypeChange={handleFileTypeChange}
-                memoryProgress={memoryProgress}
-                isLoggedIn={!!user}
+              <LeftSidebar
                 learningMode={learningMode}
-                onClearConversation={handleClearConversation}
+                language={language}
                 onLearningModeChange={setLearningMode}
+                onLanguageChange={setLanguage}
                 spaceType={spaceType}
+                groupMembers={groupMembers}
+                user={user}
+                onLogin={setUser}
+                onLogout={() => setUser(null)}
+                isLoggedIn={!!user}
+                onEditProfile={() => setShowProfileEditor(true)}
               />
             </div>
+          </aside>
+
+          {/* ✅ Center：必须 min-h-0 + overflow-hidden（不滚），滚动交给 ChatArea */}
+          <main className="min-w-0 min-h-0 overflow-hidden flex">
+            <ChatArea
+              user={asApiUser(user)}
+              messages={messages}
+              onSendMessage={handleSendMessage}
+              uploadedFiles={uploadedFiles}
+              onFileUpload={handleFileUpload}
+              onRemoveFile={handleRemoveFile}
+              onFileTypeChange={handleFileTypeChange}
+              memoryProgress={memoryProgress}
+              isLoggedIn={!!user}
+              learningMode={learningMode}
+              onClearConversation={handleClearConversation}
+              onLearningModeChange={setLearningMode}
+              spaceType={spaceType}
+            />
           </main>
 
-          {/* Mobile Overlay - Right */}
+          {/* Right overlay (mobile) */}
           {rightPanelOpen && (
-            <div
-              className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-              onClick={() => setRightPanelOpen(false)}
-            />
+            <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setRightPanelOpen(false)} />
           )}
 
-          {/* Right Panel (Desktop) — 不滚动 */}
+          {/* Right (desktop) */}
           {rightPanelVisible ? (
-            <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col min-h-0 overflow-hidden relative">
+            <aside className="hidden lg:flex bg-card border-l border-border min-h-0 overflow-hidden relative">
               <Button
                 variant="secondary"
                 size="icon"
@@ -454,19 +429,21 @@ function App() {
                 <ChevronRight className="h-3 w-3" />
               </Button>
 
-              <RightPanel
-                user={user}
-                onLogin={setUser}
-                onLogout={() => setUser(null)}
-                isLoggedIn={!!user}
-                onClose={() => setRightPanelVisible(false)}
-                exportResult={exportResult}
-                setExportResult={setExportResult}
-                resultType={resultType}
-                setResultType={setResultType}
-                onExport={handleExport}
-                onSummary={handleSummary}
-              />
+              <div className="flex-1 min-h-0 overflow-hidden">
+                <RightPanel
+                  user={user}
+                  onLogin={setUser}
+                  onLogout={() => setUser(null)}
+                  isLoggedIn={!!user}
+                  onClose={() => setRightPanelVisible(false)}
+                  exportResult={exportResult}
+                  setExportResult={setExportResult}
+                  resultType={resultType}
+                  setResultType={setResultType}
+                  onExport={handleExport}
+                  onSummary={handleSummary}
+                />
+              </div>
             </aside>
           ) : (
             <Button
@@ -480,7 +457,7 @@ function App() {
             </Button>
           )}
 
-          {/* Right Panel (Mobile) */}
+          {/* Right (mobile) */}
           <aside
             className={`
               fixed lg:hidden top-16 bottom-0 right-0 z-50
@@ -496,19 +473,21 @@ function App() {
                 <X className="h-5 w-5" />
               </Button>
             </div>
-            <RightPanel
-              user={user}
-              onLogin={setUser}
-              onLogout={() => setUser(null)}
-              isLoggedIn={!!user}
-              onClose={() => setRightPanelVisible(false)}
-              exportResult={exportResult}
-              setExportResult={setExportResult}
-              resultType={resultType}
-              setResultType={setResultType}
-              onExport={handleExport}
-              onSummary={handleSummary}
-            />
+            <div className="flex-1 min-h-0 overflow-hidden">
+              <RightPanel
+                user={user}
+                onLogin={setUser}
+                onLogout={() => setUser(null)}
+                isLoggedIn={!!user}
+                onClose={() => setRightPanelVisible(false)}
+                exportResult={exportResult}
+                setExportResult={setExportResult}
+                resultType={resultType}
+                setResultType={setResultType}
+                onExport={handleExport}
+                onSummary={handleSummary}
+              />
+            </div>
           </aside>
 
           {!rightPanelVisible && (
