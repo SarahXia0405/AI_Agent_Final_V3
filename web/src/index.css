@@ -3111,7 +3111,6 @@ html {
    App Layout Fix: keep chat scroll inside container
    ============================ */
 
-/* Lock the app to viewport height */
 html, body, #root {
   height: 100%;
 }
