@@ -1,5 +1,5 @@
 // web/src/components/ChatArea.tsx
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Button } from './ui/button';
 import { Textarea } from './ui/textarea';
 import { Send, ArrowDown, Trash2, Share2 } from 'lucide-react';
@@ -14,10 +14,14 @@ import {
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
 import clareAvatar from '../assets/dfe44dab3ad8cd93953eac4a3e68bd1a5f999653.png';
+
+// ✅ NEW: ApiUser type for feedback submission
 import type { User as ApiUser } from '../lib/api';
 
 interface ChatAreaProps {
+  // ✅ NEW: user passed from App (ApiUser)
   user?: ApiUser | null;
+
   messages: MessageType[];
   onSendMessage: (content: string) => void;
   uploadedFiles: UploadedFile[];
@@ -31,8 +35,6 @@ interface ChatAreaProps {
   onLearningModeChange: (mode: LearningMode) => void;
   spaceType: SpaceType;
 }
-
-const BOTTOM_THRESHOLD_PX = 120;
 
 export function ChatArea({
   user = null,
@@ -52,39 +54,29 @@ export function ChatArea({
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [showScrollButton, setShowScrollButton] = useState(false);
-
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const isNearBottomRef = useRef(true);
 
-  const scrollToBottom = (behavior: ScrollBehavior = 'auto') => {
-    const c = scrollContainerRef.current;
-    if (!c) return;
-    const top = Math.max(0, c.scrollHeight - c.clientHeight);
-    if (behavior === 'smooth') c.scrollTo({ top, behavior: 'smooth' });
-    else c.scrollTop = top;
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
   useEffect(() => {
-    const c = scrollContainerRef.current;
-    if (!c) return;
-
-    const handleScroll = () => {
-      const distanceToBottom = c.scrollHeight - c.scrollTop - c.clientHeight;
-      const near = distanceToBottom <= BOTTOM_THRESHOLD_PX;
-      isNearBottomRef.current = near;
-      setShowScrollButton(!near);
-    };
-
-    handleScroll();
-    c.addEventListener('scroll', handleScroll, { passive: true });
-    return () => c.removeEventListener('scroll', handleScroll);
-  }, []);
+    scrollToBottom();
+  }, [messages]);
 
   useEffect(() => {
-    if (!isNearBottomRef.current) return;
-    requestAnimationFrame(() => scrollToBottom('auto'));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages.length]);
+    const handleScroll = () => {
+      if (scrollContainerRef.current) {
+        const { scrollTop, scrollHeight, clientHeight } = scrollContainerRef.current;
+        setShowScrollButton(scrollHeight - scrollTop - clientHeight > 100);
+      }
+    };
+
+    const container = scrollContainerRef.current;
+    container?.addEventListener('scroll', handleScroll);
+    return () => container?.removeEventListener('scroll', handleScroll);
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,42 +84,34 @@ export function ChatArea({
 
     onSendMessage(input);
     setInput('');
-
     setIsTyping(true);
     setTimeout(() => setIsTyping(false), 1500);
-
-    isNearBottomRef.current = true;
-    requestAnimationFrame(() => scrollToBottom('auto'));
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSubmit(e as any);
+      handleSubmit(e);
     }
   };
 
-  const modeLabels: Record<LearningMode, string> = useMemo(
-    () => ({
-      concept: 'Concept Explainer',
-      socratic: 'Socratic Tutor',
-      exam: 'Exam Prep',
-      assignment: 'Assignment Helper',
-      summary: 'Quick Summary',
-    }),
-    []
-  );
+  const modeLabels: Record<LearningMode, string> = {
+    concept: 'Concept Explainer',
+    socratic: 'Socratic Tutor',
+    exam: 'Exam Prep',
+    assignment: 'Assignment Helper',
+    summary: 'Quick Summary',
+  };
 
   const handleClearClick = () => {
     if (messages.length <= 1) {
       toast.info('No conversation to clear');
       return;
     }
+
     if (window.confirm('Are you sure you want to clear the conversation? This cannot be undone.')) {
       onClearConversation();
       toast.success('Conversation cleared');
-      isNearBottomRef.current = true;
-      requestAnimationFrame(() => scrollToBottom('auto'));
     }
   };
 
@@ -136,6 +120,7 @@ export function ChatArea({
       toast.info('No conversation to share');
       return;
     }
+
     const conversationText = messages
       .map((msg) => `${msg.role === 'user' ? (msg.sender?.name ?? 'You') : 'Clare'}: ${msg.content}`)
       .join('\n\n');
@@ -146,6 +131,7 @@ export function ChatArea({
       .catch(() => toast.error('Failed to copy conversation'));
   };
 
+  // ✅ helper: find previous user message for an assistant message at index i
   const getPrevUserText = (i: number) => {
     for (let j = i - 1; j >= 0; j--) {
       if (messages[j]?.role === 'user') return messages[j].content || '';
@@ -154,19 +140,18 @@ export function ChatArea({
   };
 
   return (
-    // ✅ 必须 h-full + min-h-0：吃满 Center 的高度，内部滚动才会出现
-    <div className="h-full min-h-0 flex flex-col overflow-hidden">
-      {/* Top: messages + composer */}
-      <div className="flex-1 min-h-0 flex flex-col overflow-hidden border-b-2 border-border relative">
+    <div className="flex flex-col h-full overflow-hidden">
+      {/* Chat Area with Floating Input */}
+      <div className="flex-1 relative border-b-2 border-border min-h-0 flex flex-col">
+        {/* Action Buttons - Fixed at top right */}
         {messages.length > 1 && (
-          <div className="absolute top-4 right-12 z-20 flex gap-2">
+          <div className="absolute top-4 right-12 z-10 flex gap-2">
             <Button
               variant="ghost"
               size="sm"
               onClick={handleShareClick}
               disabled={!isLoggedIn}
               className="gap-2 bg-background/95 backdrop-blur-sm shadow-sm hover:shadow-md transition-all group"
-              type="button"
             >
               <Share2 className="h-4 w-4" />
               <span className="hidden group-hover:inline">Share</span>
@@ -177,7 +162,6 @@ export function ChatArea({
               onClick={handleClearClick}
               disabled={!isLoggedIn}
               className="gap-2 bg-background/95 backdrop-blur-sm shadow-sm hover:shadow-md transition-all group"
-              type="button"
             >
               <Trash2 className="h-4 w-4" />
               <span className="hidden group-hover:inline">Clear</span>
@@ -185,11 +169,27 @@ export function ChatArea({
           </div>
         )}
 
-        {/* ✅ 唯一滚动容器（强制 scroll 便于确保出现滚动条） */}
+        {/* Messages Area */}
         <div
           ref={scrollContainerRef}
-          className="flex-1 min-h-0 overflow-y-scroll overscroll-contain px-4 py-6"
-          style={{ WebkitOverflowScrolling: 'touch' }}
+          className="flex-1 overflow-y-auto overscroll-contain px-4 py-6 pb-36"
+          style={{ overscrollBehavior: 'contain' }}
+          onWheel={(e) => {
+            const container = scrollContainerRef.current;
+            if (!container) return;
+
+            const { scrollTop, scrollHeight, clientHeight } = container;
+            const isScrollable = scrollHeight > clientHeight;
+            const isAtTop = scrollTop === 0;
+            const isAtBottom = scrollTop + clientHeight >= scrollHeight - 1;
+
+            if (isScrollable && ((isAtTop && e.deltaY < 0) || (isAtBottom && e.deltaY > 0))) {
+              e.preventDefault();
+            }
+
+            e.stopPropagation();
+            e.nativeEvent.stopImmediatePropagation();
+          }}
         >
           <div className="max-w-4xl mx-auto space-y-6">
             {messages.map((message, idx) => (
@@ -197,6 +197,7 @@ export function ChatArea({
                 key={message.id}
                 message={message}
                 showSenderInfo={spaceType === 'group'}
+                // ✅ critical: pass user to Message so feedback can submit
                 user={user ?? null}
                 learningMode={learningMode}
                 docType={'Syllabus'}
@@ -218,28 +219,27 @@ export function ChatArea({
                 </div>
               </div>
             )}
+
+            <div ref={messagesEndRef} />
           </div>
         </div>
 
+        {/* Scroll to Bottom Button */}
         {showScrollButton && (
           <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-20">
             <Button
               variant="secondary"
               size="icon"
               className="rounded-full shadow-lg hover:shadow-xl transition-shadow bg-background"
-              onClick={() => {
-                isNearBottomRef.current = true;
-                scrollToBottom('smooth');
-              }}
-              type="button"
+              onClick={scrollToBottom}
             >
               <ArrowDown className="h-4 w-4" />
             </Button>
           </div>
         )}
 
-        {/* Composer */}
-        <div className="shrink-0 border-t border-border bg-background/95 backdrop-blur-sm">
+        {/* Floating Input Area */}
+        <div className="absolute bottom-0 left-0 right-0 bg-background/95 backdrop-blur-sm z-10">
           <div className="max-w-4xl mx-auto px-4 py-4">
             <form onSubmit={handleSubmit}>
               <div className="relative">
@@ -258,52 +258,32 @@ export function ChatArea({
                       </svg>
                     </Button>
                   </DropdownMenuTrigger>
-
                   <DropdownMenuContent align="start" className="w-56">
-                    <DropdownMenuItem
-                      onClick={() => onLearningModeChange('concept')}
-                      className={learningMode === 'concept' ? 'bg-accent' : ''}
-                    >
+                    <DropdownMenuItem onClick={() => onLearningModeChange('concept')} className={learningMode === 'concept' ? 'bg-accent' : ''}>
                       <div className="flex flex-col">
                         <span className="font-medium">Concept Explainer</span>
                         <span className="text-xs text-muted-foreground">Get detailed explanations of concepts</span>
                       </div>
                     </DropdownMenuItem>
-
-                    <DropdownMenuItem
-                      onClick={() => onLearningModeChange('socratic')}
-                      className={learningMode === 'socratic' ? 'bg-accent' : ''}
-                    >
+                    <DropdownMenuItem onClick={() => onLearningModeChange('socratic')} className={learningMode === 'socratic' ? 'bg-accent' : ''}>
                       <div className="flex flex-col">
                         <span className="font-medium">Socratic Tutor</span>
                         <span className="text-xs text-muted-foreground">Learn through guided questions</span>
                       </div>
                     </DropdownMenuItem>
-
-                    <DropdownMenuItem
-                      onClick={() => onLearningModeChange('exam')}
-                      className={learningMode === 'exam' ? 'bg-accent' : ''}
-                    >
+                    <DropdownMenuItem onClick={() => onLearningModeChange('exam')} className={learningMode === 'exam' ? 'bg-accent' : ''}>
                       <div className="flex flex-col">
                         <span className="font-medium">Exam Prep</span>
                         <span className="text-xs text-muted-foreground">Practice with quiz questions</span>
                       </div>
                     </DropdownMenuItem>
-
-                    <DropdownMenuItem
-                      onClick={() => onLearningModeChange('assignment')}
-                      className={learningMode === 'assignment' ? 'bg-accent' : ''}
-                    >
+                    <DropdownMenuItem onClick={() => onLearningModeChange('assignment')} className={learningMode === 'assignment' ? 'bg-accent' : ''}>
                       <div className="flex flex-col">
                         <span className="font-medium">Assignment Helper</span>
                         <span className="text-xs text-muted-foreground">Get help with assignments</span>
                       </div>
                     </DropdownMenuItem>
-
-                    <DropdownMenuItem
-                      onClick={() => onLearningModeChange('summary')}
-                      className={learningMode === 'summary' ? 'bg-accent' : ''}
-                    >
+                    <DropdownMenuItem onClick={() => onLearningModeChange('summary')} className={learningMode === 'summary' ? 'bg-accent' : ''}>
                       <div className="flex flex-col">
                         <span className="font-medium">Quick Summary</span>
                         <span className="text-xs text-muted-foreground">Get concise summaries</span>
@@ -319,15 +299,19 @@ export function ChatArea({
                   placeholder={
                     isLoggedIn
                       ? spaceType === 'group'
-                        ? 'Type a message... (mention @Clare to get AI assistance)'
-                        : 'Ask Clare anything about the course...'
-                      : 'Please log in on the right to start chatting...'
+                        ? "Type a message... (mention @Clare to get AI assistance)"
+                        : "Ask Clare anything about the course..."
+                      : "Please log in on the right to start chatting..."
                   }
                   disabled={!isLoggedIn}
                   className="min-h-[80px] pl-4 pr-12 resize-none bg-background border-2 border-border"
                 />
-
-                <Button type="submit" size="icon" disabled={!input.trim() || !isLoggedIn} className="absolute bottom-2 right-2 rounded-full">
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={!input.trim() || !isLoggedIn}
+                  className="absolute bottom-2 right-2 rounded-full"
+                >
                   <Send className="h-4 w-4" />
                 </Button>
               </div>
@@ -336,8 +320,8 @@ export function ChatArea({
         </div>
       </div>
 
-      {/* Bottom: upload area fixed */}
-      <div className="shrink-0 bg-card">
+      {/* Course Materials Section */}
+      <div className="bg-card">
         <div className="max-w-4xl mx-auto px-4 py-4">
           <FileUploadArea
             uploadedFiles={uploadedFiles}
