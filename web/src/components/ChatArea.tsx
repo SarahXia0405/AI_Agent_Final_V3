@@ -15,11 +15,9 @@ import {
 } from './ui/dropdown-menu';
 import clareAvatar from '../assets/dfe44dab3ad8cd93953eac4a3e68bd1a5f999653.png';
 
-// ✅ NEW: ApiUser type for feedback submission
 import type { User as ApiUser } from '../lib/api';
 
 interface ChatAreaProps {
-  // ✅ NEW: user passed from App (ApiUser)
   user?: ApiUser | null;
 
   messages: MessageType[];
@@ -131,7 +129,6 @@ export function ChatArea({
       .catch(() => toast.error('Failed to copy conversation'));
   };
 
-  // ✅ helper: find previous user message for an assistant message at index i
   const getPrevUserText = (i: number) => {
     for (let j = i - 1; j >= 0; j--) {
       if (messages[j]?.role === 'user') return messages[j].content || '';
@@ -140,10 +137,9 @@ export function ChatArea({
   };
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
-      {/* Chat Area with Floating Input */}
-      <div className="flex-1 relative border-b-2 border-border min-h-0 flex flex-col">
-        {/* Action Buttons - Fixed at top right */}
+    // ✅ KEY: min-h-0 + overflow-hidden so middle can scroll instead of body
+    <div className="flex flex-col h-full min-h-0 overflow-hidden">
+      <div className="flex-1 relative border-b-2 border-border min-h-0 flex flex-col overflow-hidden">
         {messages.length > 1 && (
           <div className="absolute top-4 right-12 z-10 flex gap-2">
             <Button
@@ -169,27 +165,11 @@ export function ChatArea({
           </div>
         )}
 
-        {/* Messages Area */}
+        {/* ✅ KEY: flex-1 + min-h-0 + overflow-y-auto => internal scroll */}
         <div
           ref={scrollContainerRef}
-          className="flex-1 overflow-y-auto overscroll-contain px-4 py-6 pb-36"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-6 pb-36"
           style={{ overscrollBehavior: 'contain' }}
-          onWheel={(e) => {
-            const container = scrollContainerRef.current;
-            if (!container) return;
-
-            const { scrollTop, scrollHeight, clientHeight } = container;
-            const isScrollable = scrollHeight > clientHeight;
-            const isAtTop = scrollTop === 0;
-            const isAtBottom = scrollTop + clientHeight >= scrollHeight - 1;
-
-            if (isScrollable && ((isAtTop && e.deltaY < 0) || (isAtBottom && e.deltaY > 0))) {
-              e.preventDefault();
-            }
-
-            e.stopPropagation();
-            e.nativeEvent.stopImmediatePropagation();
-          }}
         >
           <div className="max-w-4xl mx-auto space-y-6">
             {messages.map((message, idx) => (
@@ -197,7 +177,6 @@ export function ChatArea({
                 key={message.id}
                 message={message}
                 showSenderInfo={spaceType === 'group'}
-                // ✅ critical: pass user to Message so feedback can submit
                 user={user ?? null}
                 learningMode={learningMode}
                 docType={'Syllabus'}
@@ -224,7 +203,6 @@ export function ChatArea({
           </div>
         </div>
 
-        {/* Scroll to Bottom Button */}
         {showScrollButton && (
           <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-20">
             <Button
@@ -238,7 +216,6 @@ export function ChatArea({
           </div>
         )}
 
-        {/* Floating Input Area */}
         <div className="absolute bottom-0 left-0 right-0 bg-background/95 backdrop-blur-sm z-10">
           <div className="max-w-4xl mx-auto px-4 py-4">
             <form onSubmit={handleSubmit}>
@@ -320,7 +297,6 @@ export function ChatArea({
         </div>
       </div>
 
-      {/* Course Materials Section */}
       <div className="bg-card">
         <div className="max-w-4xl mx-auto px-4 py-4">
           <FileUploadArea
