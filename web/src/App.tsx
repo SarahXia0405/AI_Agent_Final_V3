@@ -308,7 +308,6 @@ function App() {
   }
 
   return (
-    // ✅ 用 h-dvh 更稳（移动端地址栏变化不会抖）；没有的话用 h-screen 也行
     <div className="h-dvh bg-background flex flex-col overflow-hidden">
       <Toaster />
 
@@ -329,35 +328,73 @@ function App() {
         <ProfileEditor user={user} onSave={setUser} onClose={() => setShowProfileEditor(false)} />
       )}
 
-      <div
-        className="flex-1 flex overflow-hidden min-h-0"
-        style={{ height: 'calc(100vh - 4rem)' }}
-      >
+      {/* Content area under Header: must be shrinkable, must not scroll */}
+      <div className="flex-1 min-h-0 overflow-hidden">
+        <div className="h-full flex min-h-0 overflow-hidden">
+          {/* Mobile Overlay - Left */}
+          {leftSidebarOpen && (
+            <div
+              className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+              onClick={() => setLeftSidebarOpen(false)}
+            />
+          )}
 
-        {/* Mobile Sidebar Toggle - Left */}
-        {leftSidebarOpen && (
-          <div
-            className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-            onClick={() => setLeftSidebarOpen(false)}
-          />
-        )}
+          {/* Left Sidebar (Desktop) */}
+          {leftPanelVisible ? (
+            <aside className="hidden lg:flex w-80 bg-card border-r border-border flex-col min-h-0 relative overflow-hidden">
+              <Button
+                variant="secondary"
+                size="icon"
+                onClick={() => setLeftPanelVisible(false)}
+                className="absolute top-4 z-[70] h-8 w-5 shadow-lg rounded-full bg-card border border-border"
+                style={{ right: '-10px' }}
+                title="Close panel"
+              >
+                <ChevronLeft className="h-3 w-3" />
+              </Button>
 
-        {/* Left Sidebar (Desktop) */}
-        {leftPanelVisible ? (
-          <aside className="hidden lg:flex w-80 bg-card border-r border-border flex-col min-h-0 relative overflow-hidden">
+              <LeftSidebar
+                learningMode={learningMode}
+                language={language}
+                onLearningModeChange={setLearningMode}
+                onLanguageChange={setLanguage}
+                spaceType={spaceType}
+                groupMembers={groupMembers}
+                user={user}
+                onLogin={setUser}
+                onLogout={() => setUser(null)}
+                isLoggedIn={!!user}
+                onEditProfile={() => setShowProfileEditor(true)}
+              />
+            </aside>
+          ) : (
             <Button
               variant="secondary"
               size="icon"
-              onClick={() => setLeftPanelVisible(false)}
-              className="absolute top-4 z-[70] h-8 w-5 shadow-lg rounded-full bg-card border border-border"
-              style={{ right: '-10px' }}
-              title="Close panel"
+              onClick={() => setLeftPanelVisible(true)}
+              className="hidden lg:flex fixed top-20 left-0 z-[70] h-8 w-5 shadow-lg rounded-full bg-card border border-border"
+              title="Open panel"
             >
-              <ChevronLeft className="h-3 w-3" />
+              <ChevronRight className="h-3 w-3" />
             </Button>
+          )}
 
-            {/* 如果你希望左侧本身可滚动，可以在 LeftSidebar 内部加 overflow-y-auto；
-                这里按你要求：不动三栏滚动，只保证中间滚动 */}
+          {/* Left Sidebar (Mobile) */}
+          <aside
+            className={`
+              fixed lg:hidden top-16 bottom-0 left-0 z-50
+              w-80 bg-card border-r border-border
+              transform transition-transform duration-300 ease-in-out
+              ${leftSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
+              flex flex-col min-h-0 overflow-hidden
+            `}
+          >
+            <div className="p-4 border-b border-border flex justify-between items-center">
+              <h3>Settings & Guide</h3>
+              <Button variant="ghost" size="icon" onClick={() => setLeftSidebarOpen(false)}>
+                <X className="h-5 w-5" />
+              </Button>
+            </div>
             <LeftSidebar
               learningMode={learningMode}
               language={language}
@@ -372,94 +409,90 @@ function App() {
               onEditProfile={() => setShowProfileEditor(true)}
             />
           </aside>
-        ) : (
-          <Button
-            variant="secondary"
-            size="icon"
-            onClick={() => setLeftPanelVisible(true)}
-            className="hidden lg:flex fixed top-20 left-0 z-[70] h-8 w-5 shadow-lg rounded-full bg-card border border-border"
-            title="Open panel"
-          >
-            <ChevronRight className="h-3 w-3" />
-          </Button>
-        )}
 
-        {/* Left Sidebar - Mobile */}
-        <aside
-          className={`
-            fixed lg:hidden inset-y-0 left-0 z-50
-            w-80 bg-card border-r border-border
-            transform transition-transform duration-300 ease-in-out
-            ${leftSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
-            flex flex-col
-            mt-16
-            h-[calc(100dvh-4rem)]
-            min-h-0
-            overflow-hidden
-          `}
-        >
-          <div className="p-4 border-b border-border flex justify-between items-center">
-            <h3>Settings & Guide</h3>
-            <Button variant="ghost" size="icon" onClick={() => setLeftSidebarOpen(false)}>
-              <X className="h-5 w-5" />
-            </Button>
-          </div>
-          <LeftSidebar
-            learningMode={learningMode}
-            language={language}
-            onLearningModeChange={setLearningMode}
-            onLanguageChange={setLanguage}
-            spaceType={spaceType}
-            groupMembers={groupMembers}
-            user={user}
-            onLogin={setUser}
-            onLogout={() => setUser(null)}
-            isLoggedIn={!!user}
-            onEditProfile={() => setShowProfileEditor(true)}
-          />
-        </aside>
+          {/* Center column: must not scroll here; ChatArea will own scrolling */}
+          <main className="flex-1 min-w-0 min-h-0 overflow-hidden">
+            <ChatArea
+              user={asApiUser(user)}
+              messages={messages}
+              onSendMessage={handleSendMessage}
+              uploadedFiles={uploadedFiles}
+              onFileUpload={handleFileUpload}
+              onRemoveFile={handleRemoveFile}
+              onFileTypeChange={handleFileTypeChange}
+              memoryProgress={memoryProgress}
+              isLoggedIn={!!user}
+              learningMode={learningMode}
+              onClearConversation={handleClearConversation}
+              onLearningModeChange={setLearningMode}
+              spaceType={spaceType}
+            />
+          </main>
 
-        {/* Main Chat Area (only this should scroll inside ChatArea messages list) */}
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-          <ChatArea
-            user={asApiUser(user)}
-            messages={messages}
-            onSendMessage={handleSendMessage}
-            uploadedFiles={uploadedFiles}
-            onFileUpload={handleFileUpload}
-            onRemoveFile={handleRemoveFile}
-            onFileTypeChange={handleFileTypeChange}
-            memoryProgress={memoryProgress}
-            isLoggedIn={!!user}
-            learningMode={learningMode}
-            onClearConversation={handleClearConversation}
-            onLearningModeChange={setLearningMode}
-            spaceType={spaceType}
-          />
-        </main>
+          {/* Mobile Overlay - Right */}
+          {rightPanelOpen && (
+            <div
+              className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+              onClick={() => setRightPanelOpen(false)}
+            />
+          )}
 
-        {/* Mobile Sidebar Toggle - Right */}
-        {rightPanelOpen && (
-          <div
-            className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-            onClick={() => setRightPanelOpen(false)}
-          />
-        )}
+          {/* Right Panel (Desktop) */}
+          {rightPanelVisible ? (
+            <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col min-h-0 relative overflow-hidden">
+              <Button
+                variant="secondary"
+                size="icon"
+                onClick={() => setRightPanelVisible(false)}
+                className="absolute top-4 z-[70] h-8 w-5 shadow-lg rounded-full bg-card border border-border"
+                style={{ left: '-10px' }}
+                title="Close panel"
+              >
+                <ChevronRight className="h-3 w-3" />
+              </Button>
 
-        {/* Right Panel (Desktop) */}
-        {rightPanelVisible ? (
-          <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col min-h-0 relative overflow-hidden">
+              <RightPanel
+                user={user}
+                onLogin={setUser}
+                onLogout={() => setUser(null)}
+                isLoggedIn={!!user}
+                onClose={() => setRightPanelVisible(false)}
+                exportResult={exportResult}
+                setExportResult={setExportResult}
+                resultType={resultType}
+                setResultType={setResultType}
+                onExport={handleExport}
+                onSummary={handleSummary}
+              />
+            </aside>
+          ) : (
             <Button
               variant="secondary"
               size="icon"
-              onClick={() => setRightPanelVisible(false)}
-              className="absolute top-4 z-[70] h-8 w-5 shadow-lg rounded-full bg-card border border-border"
-              style={{ left: '-10px' }}
-              title="Close panel"
+              onClick={() => setRightPanelVisible(true)}
+              className="hidden lg:flex fixed top-20 right-0 z-[70] h-8 w-5 shadow-lg rounded-full bg-card border border-border"
+              title="Open panel"
             >
-              <ChevronRight className="h-3 w-3" />
+              <ChevronLeft className="h-3 w-3" />
             </Button>
+          )}
 
+          {/* Right Panel (Mobile) */}
+          <aside
+            className={`
+              fixed lg:hidden top-16 bottom-0 right-0 z-50
+              w-80 bg-card border-l border-border
+              transform transition-transform duration-300 ease-in-out
+              ${rightPanelOpen ? 'translate-x-0' : 'translate-x-full'}
+              flex flex-col min-h-0 overflow-hidden
+            `}
+          >
+            <div className="p-4 border-b border-border flex justify-between items-center">
+              <h3>Account & Actions</h3>
+              <Button variant="ghost" size="icon" onClick={() => setRightPanelOpen(false)}>
+                <X className="h-5 w-5" />
+              </Button>
+            </div>
             <RightPanel
               user={user}
               onLogin={setUser}
@@ -474,62 +507,17 @@ function App() {
               onSummary={handleSummary}
             />
           </aside>
-        ) : (
-          <Button
-            variant="secondary"
-            size="icon"
-            onClick={() => setRightPanelVisible(true)}
-            className="hidden lg:flex fixed top-20 right-0 z-[70] h-8 w-5 shadow-lg rounded-full bg-card border border-border"
-            title="Open panel"
-          >
-            <ChevronLeft className="h-3 w-3" />
-          </Button>
-        )}
 
-        {/* Right Panel - Mobile */}
-        <aside
-          className={`
-            fixed lg:hidden inset-y-0 right-0 z-50
-            w-80 bg-card border-l border-border
-            transform transition-transform duration-300 ease-in-out
-            ${rightPanelOpen ? 'translate-x-0' : 'translate-x-full'}
-            flex flex-col
-            mt-16
-            h-[calc(100dvh-4rem)]
-            min-h-0
-            overflow-hidden
-          `}
-        >
-          <div className="p-4 border-b border-border flex justify-between items-center">
-            <h3>Account & Actions</h3>
-            <Button variant="ghost" size="icon" onClick={() => setRightPanelOpen(false)}>
-              <X className="h-5 w-5" />
-            </Button>
-          </div>
-          <RightPanel
-            user={user}
-            onLogin={setUser}
-            onLogout={() => setUser(null)}
-            isLoggedIn={!!user}
-            onClose={() => setRightPanelVisible(false)}
-            exportResult={exportResult}
-            setExportResult={setExportResult}
-            resultType={resultType}
-            setResultType={setResultType}
-            onExport={handleExport}
-            onSummary={handleSummary}
-          />
-        </aside>
-
-        {!rightPanelVisible && (
-          <FloatingActionButtons
-            user={user}
-            isLoggedIn={!!user}
-            onOpenPanel={() => setRightPanelVisible(true)}
-            onExport={handleExport}
-            onSummary={handleSummary}
-          />
-        )}
+          {!rightPanelVisible && (
+            <FloatingActionButtons
+              user={user}
+              isLoggedIn={!!user}
+              onOpenPanel={() => setRightPanelVisible(true)}
+              onExport={handleExport}
+              onSummary={handleSummary}
+            />
+          )}
+        </div>
       </div>
     </div>
   );
