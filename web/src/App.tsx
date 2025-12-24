@@ -308,8 +308,8 @@ function App() {
   }
 
   return (
-    // ✅ KEY: lock viewport height, so chat area can scroll internally
-    <div className="h-screen bg-background flex flex-col">
+    // ✅ 用 h-dvh 更稳（移动端地址栏变化不会抖）；没有的话用 h-screen 也行
+    <div className="h-dvh bg-background flex flex-col overflow-hidden">
       <Toaster />
 
       <Header
@@ -329,12 +329,9 @@ function App() {
         <ProfileEditor user={user} onSave={setUser} onClose={() => setShowProfileEditor(false)} />
       )}
 
-      {/* ✅ KEY: min-h-0 makes children shrinkable; overflow-hidden keeps scroll inside chat */}
-      <div
-        className="flex-1 flex overflow-hidden min-h-0"
-        style={{ height: 'calc(100vh - 4rem)' }} // optional but very stable
-        onWheel={(e) => e.stopPropagation()}
-      >
+      {/* ✅ 关键：下面这个区域用 flex-1 + min-h-0 + overflow-hidden，
+          不再用 calc(100vh - 4rem) */}
+      <div className="flex-1 flex min-h-0 overflow-hidden">
         {/* Mobile Sidebar Toggle - Left */}
         {leftSidebarOpen && (
           <div
@@ -343,9 +340,9 @@ function App() {
           />
         )}
 
-        {/* Left Sidebar */}
+        {/* Left Sidebar (Desktop) */}
         {leftPanelVisible ? (
-          <aside className="hidden lg:flex w-80 bg-card border-r border-border flex-col min-h-0 relative">
+          <aside className="hidden lg:flex w-80 bg-card border-r border-border flex-col min-h-0 relative overflow-hidden">
             <Button
               variant="secondary"
               size="icon"
@@ -357,6 +354,8 @@ function App() {
               <ChevronLeft className="h-3 w-3" />
             </Button>
 
+            {/* 如果你希望左侧本身可滚动，可以在 LeftSidebar 内部加 overflow-y-auto；
+                这里按你要求：不动三栏滚动，只保证中间滚动 */}
             <LeftSidebar
               learningMode={learningMode}
               language={language}
@@ -392,8 +391,9 @@ function App() {
             ${leftSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
             flex flex-col
             mt-16
-            h-[calc(100vh-4rem)]
+            h-[calc(100dvh-4rem)]
             min-h-0
+            overflow-hidden
           `}
         >
           <div className="p-4 border-b border-border flex justify-between items-center">
@@ -417,10 +417,9 @@ function App() {
           />
         </aside>
 
-        {/* Main Chat Area */}
+        {/* Main Chat Area (only this should scroll inside ChatArea messages list) */}
         <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
           <ChatArea
-            // ✅ pass ApiUser so feedback + logging works
             user={asApiUser(user)}
             messages={messages}
             onSendMessage={handleSendMessage}
@@ -445,9 +444,9 @@ function App() {
           />
         )}
 
-        {/* Right Panel */}
+        {/* Right Panel (Desktop) */}
         {rightPanelVisible ? (
-          <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col min-h-0 relative">
+          <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col min-h-0 relative overflow-hidden">
             <Button
               variant="secondary"
               size="icon"
@@ -494,8 +493,9 @@ function App() {
             ${rightPanelOpen ? 'translate-x-0' : 'translate-x-full'}
             flex flex-col
             mt-16
-            h-[calc(100vh-4rem)]
+            h-[calc(100dvh-4rem)]
             min-h-0
+            overflow-hidden
           `}
         >
           <div className="p-4 border-b border-border flex justify-between items-center">
