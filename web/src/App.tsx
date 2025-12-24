@@ -7,10 +7,9 @@ import { RightPanel } from './components/RightPanel';
 import { FloatingActionButtons } from './components/FloatingActionButtons';
 import { LoginScreen } from './components/LoginScreen';
 import { ProfileEditor } from './components/ProfileEditor';
-import { X } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { Toaster } from './components/ui/sonner';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 
 import {
@@ -308,6 +307,7 @@ function App() {
   }
 
   return (
+    // 全局不滚：滚动只发生在 ChatArea 的 messages 列表
     <div className="h-dvh bg-background flex flex-col overflow-hidden">
       <Toaster />
 
@@ -328,8 +328,9 @@ function App() {
         <ProfileEditor user={user} onSave={setUser} onClose={() => setShowProfileEditor(false)} />
       )}
 
-      {/* Content area under Header: must be shrinkable, must not scroll */}
+      {/* Header 下方的内容区：必须 min-h-0 + overflow-hidden */}
       <div className="flex-1 min-h-0 overflow-hidden">
+        {/* 三栏：不滚动容器，只做高度约束 */}
         <div className="h-full flex min-h-0 overflow-hidden">
           {/* Mobile Overlay - Left */}
           {leftSidebarOpen && (
@@ -339,9 +340,9 @@ function App() {
             />
           )}
 
-          {/* Left Sidebar (Desktop) */}
+          {/* Left Sidebar (Desktop) — 不滚动 */}
           {leftPanelVisible ? (
-            <aside className="hidden lg:flex w-80 bg-card border-r border-border flex-col min-h-0 relative overflow-hidden">
+            <aside className="hidden lg:flex w-80 bg-card border-r border-border flex-col min-h-0 overflow-hidden relative">
               <Button
                 variant="secondary"
                 size="icon"
@@ -410,23 +411,25 @@ function App() {
             />
           </aside>
 
-          {/* Center column: must not scroll here; ChatArea will own scrolling */}
-          <main className="flex-1 min-w-0 min-h-0 overflow-hidden">
-            <ChatArea
-              user={asApiUser(user)}
-              messages={messages}
-              onSendMessage={handleSendMessage}
-              uploadedFiles={uploadedFiles}
-              onFileUpload={handleFileUpload}
-              onRemoveFile={handleRemoveFile}
-              onFileTypeChange={handleFileTypeChange}
-              memoryProgress={memoryProgress}
-              isLoggedIn={!!user}
-              learningMode={learningMode}
-              onClearConversation={handleClearConversation}
-              onLearningModeChange={setLearningMode}
-              spaceType={spaceType}
-            />
+          {/* Center — 关键：给 ChatArea 一个确定高度（flex-1 + min-h-0），并且这里不滚动 */}
+          <main className="flex-1 min-w-0 min-h-0 overflow-hidden flex flex-col">
+            <div className="flex-1 min-h-0 overflow-hidden">
+              <ChatArea
+                user={asApiUser(user)}
+                messages={messages}
+                onSendMessage={handleSendMessage}
+                uploadedFiles={uploadedFiles}
+                onFileUpload={handleFileUpload}
+                onRemoveFile={handleRemoveFile}
+                onFileTypeChange={handleFileTypeChange}
+                memoryProgress={memoryProgress}
+                isLoggedIn={!!user}
+                learningMode={learningMode}
+                onClearConversation={handleClearConversation}
+                onLearningModeChange={setLearningMode}
+                spaceType={spaceType}
+              />
+            </div>
           </main>
 
           {/* Mobile Overlay - Right */}
@@ -437,9 +440,9 @@ function App() {
             />
           )}
 
-          {/* Right Panel (Desktop) */}
+          {/* Right Panel (Desktop) — 不滚动 */}
           {rightPanelVisible ? (
-            <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col min-h-0 relative overflow-hidden">
+            <aside className="hidden lg:flex w-80 bg-card border-l border-border flex-col min-h-0 overflow-hidden relative">
               <Button
                 variant="secondary"
                 size="icon"
