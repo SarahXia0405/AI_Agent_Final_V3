@@ -14,12 +14,10 @@ import {
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
 import clareAvatar from '../assets/dfe44dab3ad8cd93953eac4a3e68bd1a5f999653.png';
-
 import type { User as ApiUser } from '../lib/api';
 
 interface ChatAreaProps {
   user?: ApiUser | null;
-
   messages: MessageType[];
   onSendMessage: (content: string) => void;
   uploadedFiles: UploadedFile[];
@@ -56,46 +54,32 @@ export function ChatArea({
   const [showScrollButton, setShowScrollButton] = useState(false);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-
-  // Track whether user is "near bottom" so new messages don't yank them away while reading history
   const isNearBottomRef = useRef(true);
 
   const scrollToBottom = (behavior: ScrollBehavior = 'auto') => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-
-    const top = Math.max(0, container.scrollHeight - container.clientHeight);
-
-    if (behavior === 'smooth') {
-      container.scrollTo({ top, behavior: 'smooth' });
-    } else {
-      // "auto"/instant: set directly avoids scrollIntoView affecting outer containers
-      container.scrollTop = top;
-    }
+    const c = scrollContainerRef.current;
+    if (!c) return;
+    const top = Math.max(0, c.scrollHeight - c.clientHeight);
+    if (behavior === 'smooth') c.scrollTo({ top, behavior: 'smooth' });
+    else c.scrollTop = top;
   };
 
-  // Update showScrollButton + isNearBottom on scroll
   useEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
+    const c = scrollContainerRef.current;
+    if (!c) return;
 
     const handleScroll = () => {
-      const { scrollTop, scrollHeight, clientHeight } = container;
-      const distanceToBottom = scrollHeight - scrollTop - clientHeight;
-
-      const nearBottom = distanceToBottom <= BOTTOM_THRESHOLD_PX;
-      isNearBottomRef.current = nearBottom;
-      setShowScrollButton(!nearBottom);
+      const distanceToBottom = c.scrollHeight - c.scrollTop - c.clientHeight;
+      const near = distanceToBottom <= BOTTOM_THRESHOLD_PX;
+      isNearBottomRef.current = near;
+      setShowScrollButton(!near);
     };
 
-    // init
     handleScroll();
-
-    container.addEventListener('scroll', handleScroll, { passive: true });
-    return () => container.removeEventListener('scroll', handleScroll);
+    c.addEventListener('scroll', handleScroll, { passive: true });
+    return () => c.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Auto-scroll only if user is already near bottom
   useEffect(() => {
     if (!isNearBottomRef.current) return;
     requestAnimationFrame(() => scrollToBottom('auto'));
@@ -112,10 +96,7 @@ export function ChatArea({
     setIsTyping(true);
     setTimeout(() => setIsTyping(false), 1500);
 
-    // user just sent: treat as intent to stay at bottom
     isNearBottomRef.current = true;
-
-    // allow DOM update then jump
     requestAnimationFrame(() => scrollToBottom('auto'));
   };
 
@@ -145,7 +126,6 @@ export function ChatArea({
     if (window.confirm('Are you sure you want to clear the conversation? This cannot be undone.')) {
       onClearConversation();
       toast.success('Conversation cleared');
-
       isNearBottomRef.current = true;
       requestAnimationFrame(() => scrollToBottom('auto'));
     }
@@ -174,11 +154,10 @@ export function ChatArea({
   };
 
   return (
-    // ✅ 用 flex-1 代替 h-full：更稳拿到父级高度，确保内部滚动生效
-    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+    // ✅ 必须 h-full + min-h-0：吃满 Center 的高度，内部滚动才会出现
+    <div className="h-full min-h-0 flex flex-col overflow-hidden">
       {/* Top: messages + composer */}
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden border-b-2 border-border relative">
-        {/* Top floating actions */}
         {messages.length > 1 && (
           <div className="absolute top-4 right-12 z-20 flex gap-2">
             <Button
@@ -206,13 +185,10 @@ export function ChatArea({
           </div>
         )}
 
-        {/* ✅ The ONLY scroll container */}
+        {/* ✅ 唯一滚动容器（强制 scroll 便于确保出现滚动条） */}
         <div
           ref={scrollContainerRef}
-          className={[
-            'flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-6',
-            'touch-pan-y',
-          ].join(' ')}
+          className="flex-1 min-h-0 overflow-y-scroll overscroll-contain px-4 py-6"
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
           <div className="max-w-4xl mx-auto space-y-6">
@@ -235,18 +211,9 @@ export function ChatArea({
                 </div>
                 <div className="bg-muted rounded-2xl px-4 py-3">
                   <div className="flex gap-1">
-                    <div
-                      className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce"
-                      style={{ animationDelay: '0ms' }}
-                    />
-                    <div
-                      className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce"
-                      style={{ animationDelay: '150ms' }}
-                    />
-                    <div
-                      className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce"
-                      style={{ animationDelay: '300ms' }}
-                    />
+                    <div className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <div className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <div className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: '300ms' }} />
                   </div>
                 </div>
               </div>
@@ -254,7 +221,6 @@ export function ChatArea({
           </div>
         </div>
 
-        {/* Scroll-to-bottom button */}
         {showScrollButton && (
           <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-20">
             <Button
@@ -272,7 +238,7 @@ export function ChatArea({
           </div>
         )}
 
-        {/* Composer (shrink-0, not absolute) */}
+        {/* Composer */}
         <div className="shrink-0 border-t border-border bg-background/95 backdrop-blur-sm">
           <div className="max-w-4xl mx-auto px-4 py-4">
             <form onSubmit={handleSubmit}>
@@ -287,18 +253,8 @@ export function ChatArea({
                       type="button"
                     >
                       <span>{modeLabels[learningMode]}</span>
-                      <svg
-                        className="h-3 w-3 opacity-50"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M19 9l-7 7-7-7"
-                        />
+                      <svg className="h-3 w-3 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                       </svg>
                     </Button>
                   </DropdownMenuTrigger>
@@ -310,9 +266,7 @@ export function ChatArea({
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">Concept Explainer</span>
-                        <span className="text-xs text-muted-foreground">
-                          Get detailed explanations of concepts
-                        </span>
+                        <span className="text-xs text-muted-foreground">Get detailed explanations of concepts</span>
                       </div>
                     </DropdownMenuItem>
 
@@ -322,9 +276,7 @@ export function ChatArea({
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">Socratic Tutor</span>
-                        <span className="text-xs text-muted-foreground">
-                          Learn through guided questions
-                        </span>
+                        <span className="text-xs text-muted-foreground">Learn through guided questions</span>
                       </div>
                     </DropdownMenuItem>
 
@@ -334,9 +286,7 @@ export function ChatArea({
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">Exam Prep</span>
-                        <span className="text-xs text-muted-foreground">
-                          Practice with quiz questions
-                        </span>
+                        <span className="text-xs text-muted-foreground">Practice with quiz questions</span>
                       </div>
                     </DropdownMenuItem>
 
@@ -346,9 +296,7 @@ export function ChatArea({
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">Assignment Helper</span>
-                        <span className="text-xs text-muted-foreground">
-                          Get help with assignments
-                        </span>
+                        <span className="text-xs text-muted-foreground">Get help with assignments</span>
                       </div>
                     </DropdownMenuItem>
 
@@ -358,9 +306,7 @@ export function ChatArea({
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">Quick Summary</span>
-                        <span className="text-xs text-muted-foreground">
-                          Get concise summaries
-                        </span>
+                        <span className="text-xs text-muted-foreground">Get concise summaries</span>
                       </div>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -381,12 +327,7 @@ export function ChatArea({
                   className="min-h-[80px] pl-4 pr-12 resize-none bg-background border-2 border-border"
                 />
 
-                <Button
-                  type="submit"
-                  size="icon"
-                  disabled={!input.trim() || !isLoggedIn}
-                  className="absolute bottom-2 right-2 rounded-full"
-                >
+                <Button type="submit" size="icon" disabled={!input.trim() || !isLoggedIn} className="absolute bottom-2 right-2 rounded-full">
                   <Send className="h-4 w-4" />
                 </Button>
               </div>
@@ -395,7 +336,7 @@ export function ChatArea({
         </div>
       </div>
 
-      {/* Bottom: upload area (fixed) */}
+      {/* Bottom: upload area fixed */}
       <div className="shrink-0 bg-card">
         <div className="max-w-4xl mx-auto px-4 py-4">
           <FileUploadArea
