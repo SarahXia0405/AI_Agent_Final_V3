@@ -34,6 +34,8 @@ interface ChatAreaProps {
   spaceType: SpaceType;
 }
 
+const BOTTOM_THRESHOLD_PX = 120;
+
 export function ChatArea({
   user = null,
   messages,
@@ -53,32 +55,51 @@ export function ChatArea({
   const [isTyping, setIsTyping] = useState(false);
   const [showScrollButton, setShowScrollButton] = useState(false);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
-    messagesEndRef.current?.scrollIntoView({ behavior, block: 'end' });
+  // Track whether user is "near bottom" so new messages don't yank them away while reading history
+  const isNearBottomRef = useRef(true);
+
+  const scrollToBottom = (behavior: ScrollBehavior = 'auto') => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const top = container.scrollHeight - container.clientHeight;
+    if (behavior === 'smooth') {
+      container.scrollTo({ top, behavior: 'smooth' });
+    } else {
+      // "auto" / "instant": set directly avoids scrollIntoView affecting outer containers
+      container.scrollTop = top;
+    }
   };
 
-  // Auto-scroll when new messages arrive (but still allow user to scroll up)
-  useEffect(() => {
-    scrollToBottom('auto');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages.length]);
-
+  // Update showScrollButton + isNearBottom on scroll
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
 
     const handleScroll = () => {
       const { scrollTop, scrollHeight, clientHeight } = container;
-      setShowScrollButton(scrollHeight - scrollTop - clientHeight > 120);
+      const distanceToBottom = scrollHeight - scrollTop - clientHeight;
+
+      const nearBottom = distanceToBottom <= BOTTOM_THRESHOLD_PX;
+      isNearBottomRef.current = nearBottom;
+
+      setShowScrollButton(!nearBottom);
     };
 
     handleScroll();
     container.addEventListener('scroll', handleScroll, { passive: true });
     return () => container.removeEventListener('scroll', handleScroll as any);
   }, []);
+
+  // Auto-scroll only if user is already near bottom
+  useEffect(() => {
+    if (isNearBottomRef.current) {
+      scrollToBottom('auto');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages.length]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,12 +109,16 @@ export function ChatArea({
     setInput('');
     setIsTyping(true);
     setTimeout(() => setIsTyping(false), 1500);
+
+    // user just sent: treat as intent to stay at bottom
+    isNearBottomRef.current = true;
+    // allow DOM update then jump
+    requestAnimationFrame(() => scrollToBottom('auto'));
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      // synthesize a submit event signature-compatible
       handleSubmit(e as any);
     }
   };
@@ -117,6 +142,7 @@ export function ChatArea({
     if (window.confirm('Are you sure you want to clear the conversation? This cannot be undone.')) {
       onClearConversation();
       toast.success('Conversation cleared');
+      requestAnimationFrame(() => scrollToBottom('auto'));
     }
   };
 
@@ -143,9 +169,8 @@ export function ChatArea({
   };
 
   return (
-    // ✅ ChatArea：必须“占满父容器 + 内部滚动”，不让 body 滚
     <div className="h-full min-h-0 flex flex-col overflow-hidden">
-      {/* -------------------- TOP: chat region (messages + actions) -------------------- */}
+      {/* Top: messages + composer */}
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden border-b-2 border-border relative">
         {/* Top floating actions */}
         {messages.length > 1 && (
@@ -175,10 +200,17 @@ export function ChatArea({
           </div>
         )}
 
-        {/* ✅ 核心：消息列表是唯一滚动容器 */}
+        {/* The ONLY scroll container */}
         <div
           ref={scrollContainerRef}
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-6"
+          className={[
+            'flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-6',
+            // optional: smoother iOS scroll + reduce scroll chaining issues
+            'touch-pan-y',
+          ].join(' ')}
+          style={{
+            WebkitOverflowScrolling: 'touch',
+          }}
         >
           <div className="max-w-4xl mx-auto space-y-6">
             {messages.map((message, idx) => (
@@ -200,35 +232,27 @@ export function ChatArea({
                 </div>
                 <div className="bg-muted rounded-2xl px-4 py-3">
                   <div className="flex gap-1">
-                    <div
-                      className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce"
-                      style={{ animationDelay: '0ms' }}
-                    />
-                    <div
-                      className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce"
-                      style={{ animationDelay: '150ms' }}
-                    />
-                    <div
-                      className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce"
-                      style={{ animationDelay: '300ms' }}
-                    />
+                    <div className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <div className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <div className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: '300ms' }} />
                   </div>
                 </div>
               </div>
             )}
-
-            <div ref={messagesEndRef} />
           </div>
         </div>
 
-        {/* Scroll-to-bottom button (floats over messages) */}
+        {/* Scroll-to-bottom button */}
         {showScrollButton && (
           <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-20">
             <Button
               variant="secondary"
               size="icon"
               className="rounded-full shadow-lg hover:shadow-xl transition-shadow bg-background"
-              onClick={() => scrollToBottom('smooth')}
+              onClick={() => {
+                isNearBottomRef.current = true;
+                scrollToBottom('smooth');
+              }}
               type="button"
             >
               <ArrowDown className="h-4 w-4" />
@@ -236,7 +260,7 @@ export function ChatArea({
           </div>
         )}
 
-        {/* -------------------- COMPOSER: NOT absolute (shrink-0) -------------------- */}
+        {/* Composer (shrink-0, not absolute) */}
         <div className="shrink-0 border-t border-border bg-background/95 backdrop-blur-sm">
           <div className="max-w-4xl mx-auto px-4 py-4">
             <form onSubmit={handleSubmit}>
@@ -256,6 +280,7 @@ export function ChatArea({
                       </svg>
                     </Button>
                   </DropdownMenuTrigger>
+
                   <DropdownMenuContent align="start" className="w-56">
                     <DropdownMenuItem
                       onClick={() => onLearningModeChange('concept')}
@@ -338,7 +363,7 @@ export function ChatArea({
         </div>
       </div>
 
-      {/* -------------------- BOTTOM: upload area (fixed, not scroll) -------------------- */}
+      {/* Bottom: upload area (fixed) */}
       <div className="shrink-0 bg-card">
         <div className="max-w-4xl mx-auto px-4 py-4">
           <FileUploadArea
