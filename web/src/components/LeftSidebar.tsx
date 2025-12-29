@@ -340,8 +340,8 @@ export function LeftSidebar({
   const courseDisplayInfo = getCourseDisplayInfo();
 
   return (
-    // ✅ Sidebar itself does NOT scroll; only SavedChatSection's list scrolls.
-    <div className="h-full min-h-0 flex flex-col overflow-hidden">
+    // ✅ Ensure the sidebar fills its parent height; only the Saved Chat area scrolls.
+    <div className="h-full w-full min-h-0 flex flex-col overflow-hidden">
       {/* ========== FIXED TOP (no scroll) ========== */}
       {isLoggedIn && courseDisplayInfo && (
         <div className="p-4 border-b border-border flex-shrink-0">
@@ -357,7 +357,10 @@ export function LeftSidebar({
                 </div>
                 <div>
                   <span className="text-muted-foreground">TA: </span>
-                  <a href={`mailto:${courseDisplayInfo.teachingAssistant.email}`} className="text-primary hover:underline">
+                  <a
+                    href={`mailto:${courseDisplayInfo.teachingAssistant.email}`}
+                    className="text-primary hover:underline"
+                  >
                     {courseDisplayInfo.teachingAssistant.name}
                   </a>
                 </div>
@@ -429,12 +432,7 @@ export function LeftSidebar({
                 <div className="space-y-3">
                   <div className="space-y-2">
                     <Label htmlFor="name">Name</Label>
-                    <Input
-                      id="name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Enter your name"
-                    />
+                    <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter your name" />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="email">Email / Student ID</Label>
@@ -467,15 +465,17 @@ export function LeftSidebar({
         </div>
       )}
 
-      {/* ========== FILL REMAINING HEIGHT (no outer scroll) ========== */}
-      <div className="flex-1 min-h-0 overflow-hidden">
-        <SavedChatSection
-          isLoggedIn={isLoggedIn}
-          savedChats={savedChats}
-          onLoadChat={onLoadChat}
-          onDeleteSavedChat={onDeleteSavedChat}
-          onRenameSavedChat={onRenameSavedChat}
-        />
+      {/* ========== SCROLL AREA (Saved Chats) ========== */}
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="h-full min-h-0">
+          <SavedChatSection
+            isLoggedIn={isLoggedIn}
+            savedChats={savedChats}
+            onLoadChat={onLoadChat}
+            onDeleteSavedChat={onDeleteSavedChat}
+            onRenameSavedChat={onRenameSavedChat}
+          />
+        </div>
       </div>
 
       {/* Saved Item Dialog (unchanged) */}
