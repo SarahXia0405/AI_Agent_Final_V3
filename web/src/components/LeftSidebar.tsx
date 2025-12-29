@@ -122,8 +122,6 @@ export function LeftSidebar(props: Props) {
     onRenameSavedChat,
     currentWorkspaceId,
     workspaces,
-    selectedCourse,
-    availableCourses,
   } = props;
 
   const currentWorkspace = useMemo(
@@ -159,10 +157,9 @@ export function LeftSidebar(props: Props) {
   };
 
   return (
-    <div className="col min-h-0 flex-1 overflow-hidden">
-      {/* Fixed top section */}
-      <div className="colFixed p-4 space-y-3">
-        {/* User card */}
+    <div className="flex flex-col min-h-0 h-full overflow-hidden">
+      {/* ===== Top fixed area ===== */}
+      <div className="flex-shrink-0 p-4 space-y-3">
         <Card className="p-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -204,7 +201,6 @@ export function LeftSidebar(props: Props) {
           </div>
         </Card>
 
-        {/* Settings */}
         <Card className="p-3 space-y-3">
           <div className="flex items-center gap-2">
             <BookOpen className="h-4 w-4" />
@@ -252,22 +248,26 @@ export function LeftSidebar(props: Props) {
             </Select>
           </div>
 
-          {/* Optional: course indicator (for course workspaces) */}
           {currentWorkspace?.category === "course" && (
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
-                <GraduationCap className="h-4 w-4" />
-                <Label className="text-xs">Course</Label>
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {currentWorkspace.courseName || currentWorkspace.courseInfo?.name || "Course"}
-              </div>
-              {currentWorkspace.courseInfo?.instructor?.name && (
-                <div className="text-xs text-muted-foreground">
-                  Instructor: {currentWorkspace.courseInfo.instructor.name}
+            <>
+              <Separator />
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <GraduationCap className="h-4 w-4" />
+                  <Label className="text-xs">Course</Label>
                 </div>
-              )}
-            </div>
+                <div className="text-xs text-muted-foreground">
+                  {currentWorkspace.courseName ||
+                    currentWorkspace.courseInfo?.name ||
+                    "Course"}
+                </div>
+                {currentWorkspace.courseInfo?.instructor?.name && (
+                  <div className="text-xs text-muted-foreground">
+                    Instructor: {currentWorkspace.courseInfo.instructor.name}
+                  </div>
+                )}
+              </div>
+            </>
           )}
 
           {spaceType === "group" && (
@@ -280,18 +280,13 @@ export function LeftSidebar(props: Props) {
                 </div>
                 <div className="space-y-2">
                   {groupMembers.map((m) => (
-                    <div
-                      key={m.id}
-                      className="flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-medium truncate">
-                          {m.name}
-                          {m.isAI ? " (AI)" : ""}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground truncate">
-                          {m.email}
-                        </div>
+                    <div key={m.id} className="min-w-0">
+                      <div className="text-xs font-medium truncate">
+                        {m.name}
+                        {m.isAI ? " (AI)" : ""}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground truncate">
+                        {m.email}
                       </div>
                     </div>
                   ))}
@@ -302,9 +297,9 @@ export function LeftSidebar(props: Props) {
         </Card>
       </div>
 
-      {/* Scrollable content (ONLY this scrolls in LeftSidebar) */}
-      <div className="colFlex min-h-0 overflow-hidden">
-        <div className="panelScroll flex-1 min-h-0 p-4 space-y-4">
+      {/* ===== Scroll area ===== */}
+      <div className="flex-1 min-h-0 overflow-hidden">
+        <div className="panelScroll h-full min-h-0 p-4 space-y-4">
           {/* Saved Items */}
           <Card className="p-3">
             <div className="flex items-center gap-2 mb-2">
@@ -322,7 +317,7 @@ export function LeftSidebar(props: Props) {
             ) : (
               <div className="space-y-2">
                 {workspaceSavedItems.map((it) => {
-                  const highlight = recentlySavedId && recentlySavedId === it.id;
+                  const highlight = recentlySavedId === it.id;
                   return (
                     <div
                       key={it.id}
@@ -379,6 +374,7 @@ export function LeftSidebar(props: Props) {
               <div className="space-y-2">
                 {savedChats.map((c) => {
                   const renaming = renameId === c.id;
+
                   return (
                     <div
                       key={c.id}
@@ -398,7 +394,6 @@ export function LeftSidebar(props: Props) {
                                   size="sm"
                                   onClick={commitRename}
                                   disabled={!renameDraft.trim()}
-                                  title="Save"
                                 >
                                   <Check className="h-4 w-4 mr-1" />
                                   Save
@@ -407,7 +402,6 @@ export function LeftSidebar(props: Props) {
                                   size="sm"
                                   variant="secondary"
                                   onClick={cancelRename}
-                                  title="Cancel"
                                 >
                                   <X className="h-4 w-4 mr-1" />
                                   Cancel
@@ -455,11 +449,7 @@ export function LeftSidebar(props: Props) {
 
                       {!renaming && (
                         <div className="mt-2">
-                          <Button
-                            size="sm"
-                            className="w-full"
-                            onClick={() => onLoadChat(c)}
-                          >
+                          <Button size="sm" className="w-full" onClick={() => onLoadChat(c)}>
                             Open
                           </Button>
                         </div>
@@ -471,7 +461,7 @@ export function LeftSidebar(props: Props) {
             )}
           </Card>
 
-          {/* Small workspace debug/indicator (optional, helpful in dev) */}
+          {/* Debug (optional but useful) */}
           <Card className="p-3">
             <div className="text-xs text-muted-foreground">
               Workspace:{" "}
