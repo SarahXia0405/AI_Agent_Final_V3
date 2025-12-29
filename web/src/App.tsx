@@ -281,7 +281,7 @@ function App() {
     if (user) {
       const userAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user.email)}`;
       const course1Info = availableCourses.find((c) => c.id === "course1");
-      const course2Info = availableCourses.find((c) => c.name === "AI Ethics");
+      const course2Info = availableCourses.find((c) => c.name === "AI Ethics"); // may be undefined, that's OK
 
       setWorkspaces([
         { id: "individual", name: "My Space", type: "individual", avatar: userAvatar },
@@ -309,7 +309,17 @@ function App() {
     }
   }, [user, groupMembers, availableCourses]);
 
-  const currentWorkspace = workspaces.find((w) => w.id === currentWorkspaceId) || workspaces[0];
+  // ✅ stable fallback to avoid undefined props during the first render after login
+  const fallbackWorkspace: Workspace = {
+    id: "individual",
+    name: "My Space",
+    type: "individual",
+    avatar: user ? `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user.email)}` : "",
+  };
+
+  const currentWorkspace: Workspace =
+    workspaces.find((w) => w.id === currentWorkspaceId) || workspaces[0] || fallbackWorkspace;
+
   const spaceType: SpaceType = currentWorkspace?.type || "individual";
 
   useEffect(() => {
@@ -858,7 +868,7 @@ function App() {
           <Header
             user={user}
             onMenuClick={() => setLeftSidebarOpen(!leftSidebarOpen)}
-            onUserClick={() => {}}
+            onUserClick={() => setShowProfileEditor(true)} // ✅ open profile editor
             isDarkMode={isDarkMode}
             onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
             language={language}
@@ -983,6 +993,7 @@ function App() {
                 savedChats={savedChats}
                 onLoadChat={handleLoadChat}
                 onDeleteSavedChat={handleDeleteSavedChat}
+                onRenameSavedChat={handleRenameSavedChat} // ✅ 补齐：避免 LeftSidebar props TS 报错
                 currentWorkspaceId={currentWorkspaceId}
                 workspaces={workspaces}
                 selectedCourse={currentCourseId}
