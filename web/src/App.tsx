@@ -606,9 +606,7 @@ function App() {
 
   const handleFileTypeChange = async (index: number, type: FileType) => {
     // update FE state first
-    setUploadedFiles((prev) =>
-      prev.map((file, i) => (i === index ? { ...file, type } : file))
-    );
+    setUploadedFiles((prev) => prev.map((file, i) => (i === index ? { ...file, type } : file)));
 
     // upload to backend once (best effort)
     if (!user) return;
@@ -942,9 +940,7 @@ function App() {
         onUserUpdate={setUser}
       />
 
-      {showProfileEditor && user && (
-        <ProfileEditor user={user} onSave={setUser} onClose={() => setShowProfileEditor(false)} />
-      )}
+      {showProfileEditor && user && <ProfileEditor user={user} onSave={setUser} onClose={() => setShowProfileEditor(false)} />}
 
       {showReviewBanner && (
         <div className="w-full bg-background border-b border-border flex-shrink-0 relative z-50">
@@ -984,31 +980,34 @@ function App() {
               <ChevronLeft className="h-3 w-3" />
             </Button>
 
-            <LeftSidebar
-              learningMode={learningMode}
-              language={language}
-              onLearningModeChange={setLearningMode}
-              onLanguageChange={setLanguage}
-              spaceType={spaceType}
-              groupMembers={groupMembers}
-              user={user}
-              onLogin={setUser}
-              onLogout={() => setUser(null)}
-              isLoggedIn={!!user}
-              onEditProfile={() => setShowProfileEditor(true)}
-              savedItems={savedItems}
-              recentlySavedId={recentlySavedId}
-              onUnsave={handleUnsave}
-              onSave={handleSave}
-              savedChats={savedChats}
-              onLoadChat={handleLoadChat}
-              onDeleteSavedChat={handleDeleteSavedChat}
-              onRenameSavedChat={handleRenameSavedChat}
-              currentWorkspaceId={currentWorkspaceId}
-              workspaces={workspaces}
-              selectedCourse={currentCourseId}
-              availableCourses={availableCourses}
-            />
+            {/* ✅ KEY: isolate scroll container for LeftSidebar */}
+            <div className="flex-1 min-h-0 overflow-y-auto">
+              <LeftSidebar
+                learningMode={learningMode}
+                language={language}
+                onLearningModeChange={setLearningMode}
+                onLanguageChange={setLanguage}
+                spaceType={spaceType}
+                groupMembers={groupMembers}
+                user={user}
+                onLogin={setUser}
+                onLogout={() => setUser(null)}
+                isLoggedIn={!!user}
+                onEditProfile={() => setShowProfileEditor(true)}
+                savedItems={savedItems}
+                recentlySavedId={recentlySavedId}
+                onUnsave={handleUnsave}
+                onSave={handleSave}
+                savedChats={savedChats}
+                onLoadChat={handleLoadChat}
+                onDeleteSavedChat={handleDeleteSavedChat}
+                onRenameSavedChat={handleRenameSavedChat}
+                currentWorkspaceId={currentWorkspaceId}
+                workspaces={workspaces}
+                selectedCourse={currentCourseId}
+                availableCourses={availableCourses}
+              />
+            </div>
           </aside>
         ) : null}
 
@@ -1031,30 +1030,33 @@ function App() {
             </Button>
           </div>
 
-          <LeftSidebar
-            learningMode={learningMode}
-            language={language}
-            onLearningModeChange={setLearningMode}
-            onLanguageChange={setLanguage}
-            spaceType={spaceType}
-            groupMembers={groupMembers}
-            user={user}
-            onLogin={setUser}
-            onLogout={() => setUser(null)}
-            isLoggedIn={!!user}
-            onEditProfile={() => setShowProfileEditor(true)}
-            savedItems={savedItems}
-            recentlySavedId={recentlySavedId}
-            onUnsave={handleUnsave}
-            onSave={handleSave}
-            savedChats={savedChats}
-            onLoadChat={handleLoadChat}
-            onDeleteSavedChat={handleDeleteSavedChat}
-            currentWorkspaceId={currentWorkspaceId}
-            workspaces={workspaces}
-            selectedCourse={currentCourseId}
-            availableCourses={availableCourses}
-          />
+          {/* ✅ KEY: isolate scroll container for mobile LeftSidebar */}
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            <LeftSidebar
+              learningMode={learningMode}
+              language={language}
+              onLearningModeChange={setLearningMode}
+              onLanguageChange={setLanguage}
+              spaceType={spaceType}
+              groupMembers={groupMembers}
+              user={user}
+              onLogin={setUser}
+              onLogout={() => setUser(null)}
+              isLoggedIn={!!user}
+              onEditProfile={() => setShowProfileEditor(true)}
+              savedItems={savedItems}
+              recentlySavedId={recentlySavedId}
+              onUnsave={handleUnsave}
+              onSave={handleSave}
+              savedChats={savedChats}
+              onLoadChat={handleLoadChat}
+              onDeleteSavedChat={handleDeleteSavedChat}
+              currentWorkspaceId={currentWorkspaceId}
+              workspaces={workspaces}
+              selectedCourse={currentCourseId}
+              availableCourses={availableCourses}
+            />
+          </div>
         </aside>
 
         <main className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
@@ -1087,7 +1089,9 @@ function App() {
             savedChats={savedChats}
             workspaces={workspaces}
             currentWorkspaceId={currentWorkspaceId}
-            onSaveFile={(content, type, _format, targetWorkspaceId) => handleSave(content, type, false, (_format ?? "text") as "pdf" | "text", targetWorkspaceId)}
+            onSaveFile={(content, type, _format, targetWorkspaceId) =>
+              handleSave(content, type, false, (_format ?? "text") as "pdf" | "text", targetWorkspaceId)
+            }
             leftPanelVisible={leftPanelVisible}
             currentCourseId={currentCourseId}
             onCourseChange={setCurrentCourseId}
