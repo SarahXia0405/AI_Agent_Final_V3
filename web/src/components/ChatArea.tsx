@@ -638,7 +638,7 @@ export function ChatArea({
           <div className="text-xs text-muted-foreground">{label}</div>
         </div>
 
-        {/* ✅ 删除 */}
+        {/* ✅ 删除按钮 */}
         <button
           type="button"
           onClick={(e) => {
