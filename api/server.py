@@ -234,6 +234,40 @@ def ready():
 
 
 # ----------------------------
+# Quiz (Micro-Quiz) Instruction
+# ----------------------------
+MICRO_QUIZ_INSTRUCTION = (
+    "We are running a short micro-quiz session based ONLY on **Module 10 – "
+    "Responsible AI (Alto, 2024, Chapter 12)** and the pre-loaded materials.\n\n"
+    "Step 1 – Before asking any content question:\n"
+    "• First ask me which quiz style I prefer right now:\n"
+    "  - (1) Multiple-choice questions\n"
+    "  - (2) Short-answer / open-ended questions\n"
+    "• Ask me explicitly: \"Which quiz style do you prefer now: 1) Multiple-choice or 2) Short-answer? "
+    "Please reply with 1 or 2.\"\n"
+    "• Do NOT start a content question until I have answered 1 or 2.\n\n"
+    "Step 2 – After I choose the style:\n"
+    "• If I choose 1 (multiple-choice):\n"
+    "  - Ask ONE multiple-choice question at a time, based on Module 10 concepts "
+    "(Responsible AI definition, risk types, mitigation layers, EU AI Act, etc.).\n"
+    "  - Provide 3–4 options (A, B, C, D) and make only one option clearly correct.\n"
+    "• If I choose 2 (short-answer):\n"
+    "  - Ask ONE short-answer question at a time, also based on Module 10 concepts.\n"
+    "  - Do NOT show the answer when you ask the question.\n\n"
+    "Step 3 – For each answer I give:\n"
+    "• Grade my answer (correct / partially correct / incorrect).\n"
+    "• Give a brief explanation and the correct answer.\n"
+    "• Then ask if I want another question of the SAME style.\n"
+    "• Continue this pattern until I explicitly say to stop.\n\n"
+    "Please start by asking me which quiz style I prefer (1 = multiple-choice, 2 = short-answer). "
+    "Do not ask any content question before I choose."
+)
+
+
+
+
+
+# ----------------------------
 # Schemas
 # ----------------------------
 class LoginReq(BaseModel):
@@ -247,6 +281,12 @@ class ChatReq(BaseModel):
     learning_mode: str
     language_preference: str = "Auto"
     doc_type: str = "Syllabus"
+
+class QuizStartReq(BaseModel):
+    user_id: str
+    language_preference: str = "Auto"
+    doc_type: str = MODULE10_DOC_TYPE
+    learning_mode: str = "quiz"
 
 
 class ExportReq(BaseModel):
@@ -401,6 +441,83 @@ def chat(req: ChatReq):
             "learning_mode": req.learning_mode,
             "doc_type": req.doc_type,
             "refs": refs,
+        }
+    )
+
+    return {
+        "reply": answer,
+        "session_status_md": render_session_status(
+            req.learning_mode, sess["weaknesses"], sess["cognitive_state"]
+        ),
+        "refs": refs,
+        "latency_ms": total_ms,
+    }
+
+@app.post("/api/quiz/start")
+def quiz_start(req: QuizStartReq):
+    user_id = (req.user_id or "").strip()
+    if not user_id:
+        return JSONResponse({"error": "Missing user_id"}, status_code=400)
+
+    sess = _get_session(user_id)
+
+    # 用 quiz instruction 启动（不更新 weaknesses/cognitive_state，避免“系统指令”污染状态）
+    quiz_instruction = MICRO_QUIZ_INSTRUCTION
+
+    t0 = time.time()
+
+    # 语言：如果 Auto，让 detect_language 决定；否则按传入语言
+    resolved_lang = detect_language(quiz_instruction, req.language_preference)
+
+    # RAG：强制用 module10/当前 session 的 chunks，检索一个稳定 query
+    rag_context_text, rag_used_chunks = retrieve_relevant_chunks(
+        "Module 10 quiz", sess["rag_chunks"]
+    )
+
+    try:
+        answer, new_history = chat_with_clare(
+            message=quiz_instruction,
+            history=sess["history"],              # 直接接在当前会话 history 后面
+            model_name=sess["model_name"],
+            language_preference=resolved_lang,
+            learning_mode=req.learning_mode,      # 默认 "quiz"
+            doc_type=req.doc_type,
+            course_outline=sess["course_outline"],
+            weaknesses=sess["weaknesses"],
+            cognitive_state=sess["cognitive_state"],
+            rag_context=rag_context_text,
+        )
+    except Exception as e:
+        print(f"[quiz_start] error: {repr(e)}")
+        return JSONResponse({"error": f"quiz_start failed: {repr(e)}"}, status_code=500)
+
+    total_ms = (time.time() - t0) * 1000.0
+
+    # 写回 session history（后续用户回答继续走 /api/chat，会延续 quiz 上下文）
+    sess["history"] = new_history
+
+    refs = [
+        {"source_file": c.get("source_file"), "section": c.get("section")}
+        for c in (rag_used_chunks or [])
+    ]
+
+    _log_event_to_langsmith(
+        {
+            "experiment_id": EXPERIMENT_ID,
+            "student_id": user_id,
+            "student_name": sess.get("name", ""),
+            "event_type": "micro_quiz_start",
+            "timestamp": time.time(),
+            "latency_ms": total_ms,
+            "question": "[micro_quiz_start] " + quiz_instruction[:200],
+            "answer": answer,
+            "model_name": sess["model_name"],
+            "language": resolved_lang,
+            "learning_mode": req.learning_mode,
+            "doc_type": req.doc_type,
+            "refs": refs,
+            "rag_used_chunks_count": len(rag_used_chunks or []),
+            "history_len": len(sess["history"]),
         }
     )
 
