@@ -672,9 +672,7 @@ function App() {
   };
   
 
-  const handleRemoveFile = (index: File) => {
-    setUploadedFiles((prev) => prev.filter((u) => u.file !== file));
-  };
+  const handleRemoveFile = (file: File) => setUploadedFiles(prev => prev.filter(u => u.file !== file));
 
   // ✅ CRITICAL FIX:
   // - use functional setState to avoid stale closure
