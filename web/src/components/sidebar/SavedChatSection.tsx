@@ -21,20 +21,20 @@ export function SavedChatSection({
   if (!isLoggedIn) return null;
 
   return (
-    // ✅ Eat remaining height in LeftSidebar
-    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-      {/* fixed header */}
-      <div className="px-4 py-3 flex-shrink-0">
+    // ✅ NO scrolling here. Scrolling is owned by LeftSidebar's scroll container.
+    <div className="w-full">
+      {/* header (stays at top of scroll content; LeftSidebar decides if it should be sticky/fixed) */}
+      <div className="px-4 py-3">
         <div className="flex items-center gap-2">
           <Bookmark className="h-4 w-4" />
           <div className="font-semibold">Saved Chat</div>
         </div>
       </div>
 
-      <Separator className="flex-shrink-0" />
+      <Separator />
 
-      {/* ✅ ONLY THIS SCROLLS */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4">
+      {/* content (normal flow; NO overflow-y-auto) */}
+      <div className="px-4 py-4">
         {savedChats.length === 0 ? (
           <Card className="p-8 text-center">
             <div className="text-sm text-muted-foreground">No saved chats yet</div>
