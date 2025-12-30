@@ -1,6 +1,9 @@
 import React from "react";
 import { Separator } from "../ui/separator";
 
+import { CourseInfoSection } from "./CourseInfoSection";
+import { SavedChatSection } from "./SavedChatSection";
+
 import type {
   SavedChat,
   Workspace,
@@ -12,11 +15,7 @@ import type {
   SavedItem,
 } from "../../App";
 
-import { CourseInfoSection } from "./CourseInfoSection";
-import { SavedChatSection } from "./SavedChatSection";
-
 type Props = {
-  // ====== settings / user ======
   learningMode: LearningMode;
   language: Language;
   onLearningModeChange: (m: LearningMode) => void;
@@ -32,7 +31,6 @@ type Props = {
 
   onEditProfile: () => void;
 
-  // ====== saved items (暂时不动你现有逻辑；这里先不渲染也不会影响) ======
   savedItems: SavedItem[];
   recentlySavedId: string | null;
   onUnsave: (id: string) => void;
@@ -44,18 +42,16 @@ type Props = {
     workspaceId?: string
   ) => void;
 
-  // ====== saved chats ======
   savedChats: SavedChat[];
   onLoadChat: (chat: SavedChat) => void;
   onDeleteSavedChat: (id: string) => void;
   onRenameSavedChat: (id: string, newTitle: string) => void;
 
-  // ====== workspace / course ======
   currentWorkspaceId: string;
   workspaces: Workspace[];
 
   selectedCourse: string;
-  availableCourses: any[]; // 你 App 里是 CourseInfo[]，这里放宽避免类型冲突
+  availableCourses: any[];
 };
 
 export function LeftSidebar(props: Props) {
@@ -73,12 +69,20 @@ export function LeftSidebar(props: Props) {
 
   return (
     <div className="h-full w-full flex flex-col min-h-0">
-      {/* ✅ 强制可见：用于确认你改的文件真的在跑 */}
-      <div className="px-4 pt-2 text-xs text-red-600 flex-shrink-0">
-        SIDEBAR ACTIVE (components/sidebar/LeftSidebar.tsx)
+      {/* ✅ 极强提示：只要这个组件在跑，你不可能看不到 */}
+      <div
+        style={{
+          background: "yellow",
+          color: "red",
+          fontWeight: 700,
+          padding: "8px 12px",
+          borderBottom: "2px solid red",
+        }}
+      >
+        SIDEBAR ACTIVE: web/src/components/sidebar/LeftSidebar.tsx
       </div>
 
-      {/* ===== Course Info（不滚动）===== */}
+      {/* Course info（不滚动） */}
       <div className="flex-shrink-0">
         <CourseInfoSection
           currentWorkspaceId={currentWorkspaceId}
@@ -88,12 +92,10 @@ export function LeftSidebar(props: Props) {
         />
       </div>
 
-      {/* 固定分割线颜色 */}
       <Separator className="flex-shrink-0 bg-[#ECECF1]" />
 
-      {/* ===== Saved Chat（唯一滚动区）===== */}
+      {/* Saved chats（唯一滚动区） */}
       <div className="flex-1 min-h-0 overflow-hidden">
-        {/* 让 SavedChatSection 自己不要 overflow；滚动归这里 */}
         <div className="h-full min-h-0 panelScroll">
           <SavedChatSection
             isLoggedIn={isLoggedIn}
