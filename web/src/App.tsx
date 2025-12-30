@@ -11,7 +11,7 @@ import { X, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "./components/ui/button";
 import { Toaster } from "./components/ui/sonner";
 import { toast } from "sonner";
-import { COURSE_DIRECTORY } from "./lib/courseDirectory";
+// import { COURSE_DIRECTORY } from "./lib/courseDirectory";
 
 
 // backend API bindings
@@ -1058,7 +1058,6 @@ function App() {
                   onLearningModeChange={setLearningMode}
                   onLanguageChange={setLanguage}
                   spaceType={spaceType}
-                  availableCourses={COURSE_DIRECTORY}
                   groupMembers={groupMembers}
                   user={user}
                   onLogin={setUser}
