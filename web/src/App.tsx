@@ -895,24 +895,47 @@ function App() {
     setUploadedFiles((prev) => [...prev, ...newFiles]);
   };
 
-  // ✅ FIX 1: index-based removal + clear fingerprint so same file can be re-added
-  const handleRemoveFile = (index: number) => {
+  // Robust remove: supports index OR File OR UploadedFile payload
+  const handleRemoveFile = (arg: number | File | UploadedFile) => {
     setUploadedFiles((prev) => {
-      if (index < 0 || index >= prev.length) return prev;
-
-      const removed = prev[index]?.file;
-      const next = prev.filter((_, i) => i !== index);
-
+      if (!prev.length) return prev;
+  
+      let idx = -1;
+  
+      // Case 1: ChatArea passes index
+      if (typeof arg === "number") {
+        idx = arg;
+      } else {
+        // Case 2: ChatArea passes File or UploadedFile
+        const file =
+          (arg as UploadedFile)?.file instanceof File
+            ? (arg as UploadedFile).file
+            : (arg as File);
+  
+        idx = prev.findIndex(
+          (x) =>
+            x.file.name === file.name &&
+            x.file.size === file.size &&
+            x.file.lastModified === file.lastModified
+        );
+      }
+  
+      if (idx < 0 || idx >= prev.length) return prev;
+  
+      const removed = prev[idx]?.file;
+      const next = prev.filter((_, i) => i !== idx);
+  
+      // keep fingerprint set consistent
       if (removed) {
         const fp = `${removed.name}::${removed.size}::${removed.lastModified}`;
         uploadedFingerprintsRef.current.delete(fp);
       }
-
+  
       return next;
     });
   };
 
-  // ✅ FIX 2: NO await inside setState updater (prevents Vite/esbuild error)
+  //  FIX 2: NO await inside setState updater (prevents Vite/esbuild error)
   const handleFileTypeChange = async (index: number, type: FileType) => {
     if (!user) return;
 
