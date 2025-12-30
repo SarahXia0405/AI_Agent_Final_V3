@@ -16,6 +16,9 @@ type Props = {
   currentWorkspaceId: string;
   workspaces: Workspace[];
 
+  // ✅ 当前选中的课程（My Space 用它）
+  selectedCourse: string;
+
   // ✅ use courseDirectory items
   availableCourses: CourseDirectoryItem[];
 };
@@ -44,6 +47,7 @@ export function LeftSidebar({
   onRenameSavedChat,
   currentWorkspaceId,
   workspaces,
+  selectedCourse,
   availableCourses,
 }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -51,40 +55,36 @@ export function LeftSidebar({
 
   /** ===== 当前 workspace 对应的 course info ===== */
   const currentWorkspace = workspaces.find((w) => w.id === currentWorkspaceId);
-  const workspaceCourseInfo = (currentWorkspace as any)?.courseInfo as
-    | { id?: string; name?: string }
-    | undefined;
 
-  // ✅ Find full meta from course directory by id (preferred), fallback by name
-  const courseFromDirectory = useMemo(() => {
-    const id = workspaceCourseInfo?.id?.trim();
-    if (id) {
-      const hit = availableCourses.find((c) => c.id === id);
-      if (hit) return hit;
-    }
-
-    const name = workspaceCourseInfo?.name?.trim();
-    if (name) {
-      const hit = availableCourses.find((c) => c.name === name);
-      if (hit) return hit;
-    }
-
-    return undefined;
-  }, [availableCourses, workspaceCourseInfo?.id, workspaceCourseInfo?.name]);
-
-  // ✅ Final course for display (directory wins; fallback to workspace name/id)
+  // ✅ group(course) workspace: 用 workspace.courseInfo
+  // ✅ individual(My Space): 用 selectedCourse 去 availableCourses 找
   const courseInfo: CourseDirectoryItem | null = useMemo(() => {
-    if (courseFromDirectory) return courseFromDirectory;
+    const wsCourse = (currentWorkspace as any)?.courseInfo as
+      | { id?: string; name?: string; instructor?: any; teachingAssistant?: any }
+      | undefined;
 
-    if (workspaceCourseInfo?.name || workspaceCourseInfo?.id) {
-      return {
-        id: workspaceCourseInfo?.id ?? "unknown",
-        name: workspaceCourseInfo?.name ?? "Untitled course",
-      };
+    // 1) workspace 自带 courseInfo（group 课 workspace）
+    const wsId = wsCourse?.id?.trim();
+    if (wsId) {
+      const hit = availableCourses.find((c) => c.id === wsId);
+      return hit ?? (wsCourse as any);
+    }
+
+    const wsName = wsCourse?.name?.trim();
+    if (wsName) {
+      const hit = availableCourses.find((c) => c.name === wsName);
+      return hit ?? (wsCourse as any);
+    }
+
+    // 2) My Space：按 selectedCourse 找
+    const selId = (selectedCourse || "").trim();
+    if (selId) {
+      const hit = availableCourses.find((c) => c.id === selId);
+      if (hit) return hit;
     }
 
     return null;
-  }, [courseFromDirectory, workspaceCourseInfo?.id, workspaceCourseInfo?.name]);
+  }, [availableCourses, currentWorkspace, selectedCourse]);
 
   const sortedChats = useMemo(() => {
     return [...savedChats].sort(
