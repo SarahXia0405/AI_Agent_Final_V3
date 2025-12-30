@@ -160,23 +160,20 @@ export function ChatArea({
         ];
 
   // Scroll refs
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // ✅ Composer measured height (dynamic) to reserve bottom padding for messages
   const composerRef = useRef<HTMLDivElement>(null);
-  const [composerHeight, setComposerHeight] = useState<number>(160); // safe default
+  const [composerHeight, setComposerHeight] = useState<number>(160);
 
   useLayoutEffect(() => {
     const el = composerRef.current;
     if (!el) return;
 
     const update = () => setComposerHeight(el.getBoundingClientRect().height);
-
     update();
 
-    // ResizeObserver is ideal for textarea growth / file chips height changes
     const ro = new ResizeObserver(() => update());
     ro.observe(el);
 
@@ -187,7 +184,17 @@ export function ChatArea({
   const previousMessagesLength = useRef(messages.length);
 
   const scrollToBottom = (behavior: ScrollBehavior = "smooth") => {
-    messagesEndRef.current?.scrollIntoView({ behavior, block: "end" });
+    const el = scrollContainerRef.current;
+    if (!el) return;
+
+    const top = el.scrollHeight - el.clientHeight;
+    if (behavior === "auto") {
+      el.scrollTop = top;
+      return;
+    }
+
+    // smooth scroll without scrollIntoView (prevents scrolling the wrong ancestor)
+    el.scrollTo({ top, behavior });
   };
 
   // Auto-scroll only when new messages come in (not on initial mount)
@@ -196,21 +203,17 @@ export function ChatArea({
       isInitialMount.current = false;
       previousMessagesLength.current = messages.length;
 
-      // You previously kept at top; keep that behavior
-      if (scrollContainerRef.current) {
-        scrollContainerRef.current.scrollTop = 0;
-      }
+      // Keep your previous behavior: start at top
+      const el = scrollContainerRef.current;
+      if (el) el.scrollTop = 0;
       return;
     }
 
     if (messages.length > previousMessagesLength.current) {
-      // If user is near bottom, follow; otherwise don't steal scroll
       const el = scrollContainerRef.current;
       if (el) {
         const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 240;
         if (nearBottom) scrollToBottom("smooth");
-      } else {
-        scrollToBottom("smooth");
       }
     }
     previousMessagesLength.current = messages.length;
@@ -230,8 +233,8 @@ export function ChatArea({
 
     handleScroll();
     container.addEventListener("scroll", handleScroll, { passive: true });
-    return () => container.removeEventListener("scroll", handleScroll as any);
-  }, [messages]);
+    return () => container.removeEventListener("scroll", handleScroll);
+  }, []);
 
   const handleSubmit = (e: React.FormEvent | React.KeyboardEvent) => {
     e.preventDefault();
@@ -377,7 +380,11 @@ export function ChatArea({
 
       return chat.messages.every((savedMsg, idx) => {
         const currentMsg = messages[idx];
-        return savedMsg.id === currentMsg.id && savedMsg.role === currentMsg.role && savedMsg.content === currentMsg.content;
+        return (
+          savedMsg.id === currentMsg.id &&
+          savedMsg.role === currentMsg.role &&
+          savedMsg.content === currentMsg.content
+        );
       });
     });
   };
@@ -538,7 +545,8 @@ export function ChatArea({
     if (ext.endsWith(".pdf")) return { bgColor: "bg-red-500", type: "PDF" };
     if (ext.endsWith(".docx") || ext.endsWith(".doc")) return { bgColor: "bg-blue-500", type: "Document" };
     if (ext.endsWith(".pptx") || ext.endsWith(".ppt")) return { bgColor: "bg-orange-500", type: "Presentation" };
-    if ([".jpg", ".jpeg", ".png", ".gif", ".webp"].some((e) => ext.endsWith(e))) return { bgColor: "bg-green-500", type: "Image" };
+    if ([".jpg", ".jpeg", ".png", ".gif", ".webp"].some((e) => ext.endsWith(e)))
+      return { bgColor: "bg-green-500", type: "Image" };
     return { bgColor: "bg-gray-500", type: "File" };
   };
 
@@ -732,108 +740,136 @@ export function ChatArea({
   const bottomPad = Math.max(24, composerHeight + 24);
 
   return (
-    // ✅ This must fill parent; no outer scroll.
     <div className="relative flex flex-col h-full min-h-0 w-full overflow-hidden">
+      {/* =========================
+          0) Top Bar (fixed in ChatArea layout; NOT inside scroll container)
+         ========================= */}
+      <div
+        className={`flex-shrink-0 flex items-center justify-between px-4 bg-card z-20 ${
+          showTopBorder ? "border-b border-border" : ""
+        }`}
+        style={{ height: "4.5rem", margin: 0, padding: "1rem 1rem", boxSizing: "border-box" }}
+      >
+        {/* Course Selector - Left */}
+        <div className="flex-shrink-0">
+          {(() => {
+            const current = workspaces.find((w) => w.id === currentWorkspaceId);
+            if (current?.type === "group") {
+              if (current.category === "course" && current.courseName) {
+                return (
+                  <div className="h-9 px-3 inline-flex items-center rounded-md border font-semibold">
+                    {current.courseName}
+                  </div>
+                );
+              }
+              return null;
+            }
+
+            return (
+              <Select value={currentCourseId || "course1"} onValueChange={(val) => onCourseChange && onCourseChange(val)}>
+                <SelectTrigger className="w-[200px] h-9 font-semibold">
+                  <SelectValue placeholder="Select course" />
+                </SelectTrigger>
+                <SelectContent>
+                  {courses.map((course) => (
+                    <SelectItem key={course.id} value={course.id}>
+                      {course.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            );
+          })()}
+        </div>
+
+        {/* Chat Mode Tabs - Center */}
+        <div className="absolute left-1/2 -translate-x-1/2 flex-shrink-0">
+          <Tabs
+            value={chatMode}
+            onValueChange={(value) => onChatModeChange(value as ChatMode)}
+            className="w-auto"
+            orientation="horizontal"
+          >
+            <TabsList className="inline-flex h-8 items-center justify-center rounded-xl bg-muted p-1 text-muted-foreground">
+              <TabsTrigger value="ask" className="w-[140px] px-3 text-sm">
+                Ask
+              </TabsTrigger>
+              <TabsTrigger value="review" className="w-[140px] px-3 text-sm relative">
+                Review
+                <span
+                  className="absolute top-0 right-0 bg-red-500 rounded-full border-2"
+                  style={{
+                    width: 10,
+                    height: 10,
+                    transform: "translate(25%, -25%)",
+                    zIndex: 10,
+                    borderColor: "var(--muted)",
+                  }}
+                />
+              </TabsTrigger>
+              <TabsTrigger value="quiz" className="w-[140px] px-3 text-sm">
+                Quiz
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+
+        {/* Action Buttons - Right */}
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleSaveClick}
+            disabled={!isLoggedIn}
+            className={`h-8 w-8 rounded-md hover:bg-muted/50 ${isCurrentChatSaved() ? "text-primary" : ""}`}
+            title={isCurrentChatSaved() ? "Unsave" : "Save"}
+          >
+            <Bookmark className={`h-4 w-4 ${isCurrentChatSaved() ? "fill-primary text-primary" : ""}`} />
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleOpenDownloadDialog}
+            disabled={!isLoggedIn}
+            className="h-8 w-8 rounded-md hover:bg-muted/50"
+            title="Download"
+          >
+            <Download className="h-4 w-4" />
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleShareClick}
+            disabled={!isLoggedIn}
+            className="h-8 w-8 rounded-md hover:bg-muted/50"
+            title="Share"
+          >
+            <Share2 className="h-4 w-4" />
+          </Button>
+
+          <Button
+            variant="outline"
+            onClick={handleClearClick}
+            disabled={!isLoggedIn}
+            className="h-8 px-3 gap-2 rounded-md border border-border disabled:opacity-60 !bg-[var(--card)] !text-[var(--card-foreground)] hover:!opacity-90 [&_svg]:!text-[var(--card-foreground)] [&_span]:!text-[var(--card-foreground)]"
+            title="New Chat"
+          >
+            <Plus className="h-4 w-4" />
+            <span className="text-sm font-medium">New chat</span>
+          </Button>
+        </div>
+      </div>
+
       {/* =========================
           1) Scroll Container (ONLY this scrolls)
          ========================= */}
-      <div ref={scrollContainerRef} className="flex-1 min-h-0 overflow-y-auto" style={{ overscrollBehavior: "contain" }}>
-        {/* Top Bar - Sticky inside scroll container */}
-        <div
-          className={`sticky top-0 flex items-center justify-between px-4 z-20 bg-card ${
-            showTopBorder ? "border-b border-border" : ""
-          }`}
-          style={{ height: "4.5rem", margin: 0, padding: "1rem 1rem", boxSizing: "border-box" }}
-        >
-          {/* Course Selector - Left */}
-          <div className="flex-shrink-0">
-            {(() => {
-              const current = workspaces.find((w) => w.id === currentWorkspaceId);
-              if (current?.type === "group") {
-                if (current.category === "course" && current.courseName) {
-                  return <div className="h-9 px-3 inline-flex items-center rounded-md border font-semibold">{current.courseName}</div>;
-                }
-                return null;
-              }
-
-              return (
-                <Select value={currentCourseId || "course1"} onValueChange={(val) => onCourseChange && onCourseChange(val)}>
-                  <SelectTrigger className="w-[200px] h-9 font-semibold">
-                    <SelectValue placeholder="Select course" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {courses.map((course) => (
-                      <SelectItem key={course.id} value={course.id}>
-                        {course.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              );
-            })()}
-          </div>
-
-          {/* Chat Mode Tabs - Center */}
-          <div className="absolute left-1/2 -translate-x-1/2 flex-shrink-0">
-            <Tabs value={chatMode} onValueChange={(value) => onChatModeChange(value as ChatMode)} className="w-auto" orientation="horizontal">
-              <TabsList className="inline-flex h-8 items-center justify-center rounded-xl bg-muted p-1 text-muted-foreground">
-                <TabsTrigger value="ask" className="w-[140px] px-3 text-sm">
-                  Ask
-                </TabsTrigger>
-                <TabsTrigger value="review" className="w-[140px] px-3 text-sm relative">
-                  Review
-                  <span
-                    className="absolute top-0 right-0 bg-red-500 rounded-full border-2"
-                    style={{
-                      width: 10,
-                      height: 10,
-                      transform: "translate(25%, -25%)",
-                      zIndex: 10,
-                      borderColor: "var(--muted)",
-                    }}
-                  />
-                </TabsTrigger>
-                <TabsTrigger value="quiz" className="w-[140px] px-3 text-sm">
-                  Quiz
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </div>
-
-          {/* Action Buttons - Right */}
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={handleSaveClick}
-              disabled={!isLoggedIn}
-              className={`h-8 w-8 rounded-md hover:bg-muted/50 ${isCurrentChatSaved() ? "text-primary" : ""}`}
-              title={isCurrentChatSaved() ? "Unsave" : "Save"}
-            >
-              <Bookmark className={`h-4 w-4 ${isCurrentChatSaved() ? "fill-primary text-primary" : ""}`} />
-            </Button>
-
-            <Button variant="ghost" size="icon" onClick={handleOpenDownloadDialog} disabled={!isLoggedIn} className="h-8 w-8 rounded-md hover:bg-muted/50" title="Download">
-              <Download className="h-4 w-4" />
-            </Button>
-
-            <Button variant="ghost" size="icon" onClick={handleShareClick} disabled={!isLoggedIn} className="h-8 w-8 rounded-md hover:bg-muted/50" title="Share">
-              <Share2 className="h-4 w-4" />
-            </Button>
-
-            <Button
-              variant="outline"
-              onClick={handleClearClick}
-              disabled={!isLoggedIn}
-              className="h-8 px-3 gap-2 rounded-md border border-border disabled:opacity-60 !bg-[var(--card)] !text-[var(--card-foreground)] hover:!opacity-90 [&_svg]:!text-[var(--card-foreground)] [&_span]:!text-[var(--card-foreground)]"
-              title="New Chat"
-            >
-              <Plus className="h-4 w-4" />
-              <span className="text-sm font-medium">New chat</span>
-            </Button>
-          </div>
-        </div>
-
+      <div
+        ref={scrollContainerRef}
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+        style={{ overscrollBehavior: "contain" }}
+      >
         {/* Messages */}
         <div className="py-6" style={{ paddingBottom: bottomPad }}>
           <div className="w-full space-y-6 max-w-4xl mx-auto">
@@ -842,7 +878,10 @@ export function ChatArea({
                 <Message
                   message={message}
                   showSenderInfo={spaceType === "group"}
-                  isFirstGreeting={(message.id === "1" || message.id === "review-1" || message.id === "quiz-1") && message.role === "assistant"}
+                  isFirstGreeting={
+                    (message.id === "1" || message.id === "review-1" || message.id === "quiz-1") &&
+                    message.role === "assistant"
+                  }
                   showNextButton={message.showNextButton && !isAppTyping}
                   onNextQuestion={onNextQuestion}
                   chatMode={chatMode}
@@ -886,17 +925,18 @@ export function ChatArea({
                 </div>
               </div>
             )}
-
-            <div ref={messagesEndRef} />
           </div>
         </div>
       </div>
 
       {/* =========================
-          2) Scroll-to-bottom button (fixed relative to ChatArea)
+          2) Scroll-to-bottom button (positioned above composer)
          ========================= */}
       {showScrollButton && (
-        <div className="absolute z-30 left-0 right-0 flex justify-center pointer-events-none" style={{ bottom: composerHeight + 16 }}>
+        <div
+          className="absolute z-30 left-0 right-0 flex justify-center pointer-events-none"
+          style={{ bottom: composerHeight + 16 }}
+        >
           <Button
             variant="secondary"
             size="icon"
@@ -910,7 +950,7 @@ export function ChatArea({
       )}
 
       {/* =========================
-          3) Composer (NOT sticky; it is the bottom flex item, so it never moves)
+          3) Composer (bottom flex item; never scrolls)
          ========================= */}
       <div ref={composerRef} className="flex-shrink-0 bg-background/95 backdrop-blur-sm z-20 border-t border-border">
         <div className="max-w-4xl mx-auto px-4 py-4">
@@ -919,7 +959,9 @@ export function ChatArea({
               {uploadedFiles.map((uploadedFile, index) => {
                 const Icon = getFileIcon(uploadedFile.file.name);
                 const fileInfo = getFileTypeInfo(uploadedFile.file.name);
-                const isImage = ["jpg", "jpeg", "png", "gif", "webp"].some((ext) => uploadedFile.file.name.toLowerCase().endsWith(`.${ext}`));
+                const isImage = ["jpg", "jpeg", "png", "gif", "webp"].some((ext) =>
+                  uploadedFile.file.name.toLowerCase().endsWith(`.${ext}`)
+                );
 
                 return (
                   <div key={index}>
@@ -944,14 +986,26 @@ export function ChatArea({
             </div>
           )}
 
-          <form onSubmit={handleSubmit as any} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop} className={isDragging ? "opacity-75" : ""}>
+          <form
+            onSubmit={handleSubmit as any}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className={isDragging ? "opacity-75" : ""}
+          >
             <div className="relative">
               {/* Mode Selector + Upload */}
               <div className="absolute bottom-3 left-2 flex items-center gap-1 z-10">
                 {chatMode === "ask" && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="sm" className="gap-1.5 h-8 px-2 text-xs hover:bg-muted/50" disabled={!isLoggedIn} type="button">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="gap-1.5 h-8 px-2 text-xs hover:bg-muted/50"
+                        disabled={!isLoggedIn}
+                        type="button"
+                      >
                         <span>{modeLabels[learningMode]}</span>
                         <svg className="h-3 w-3 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -1065,7 +1119,9 @@ export function ChatArea({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Start New Conversation</AlertDialogTitle>
-            <AlertDialogDescription>Would you like to save the current chat before starting a new conversation?</AlertDialogDescription>
+            <AlertDialogDescription>
+              Would you like to save the current chat before starting a new conversation?
+            </AlertDialogDescription>
 
             <Button
               variant="ghost"
@@ -1129,13 +1185,21 @@ export function ChatArea({
 
           <div className="space-y-3">
             <div className="flex items-center space-x-2">
-              <Checkbox id="download-chat" checked={downloadOptions.chat} onCheckedChange={(checked) => setDownloadOptions({ ...downloadOptions, chat: checked === true })} />
+              <Checkbox
+                id="download-chat"
+                checked={downloadOptions.chat}
+                onCheckedChange={(checked) => setDownloadOptions({ ...downloadOptions, chat: checked === true })}
+              />
               <label htmlFor="download-chat" className="text-sm font-medium cursor-pointer">
                 Download chat
               </label>
             </div>
             <div className="flex items-center space-x-2">
-              <Checkbox id="download-summary" checked={downloadOptions.summary} onCheckedChange={(checked) => setDownloadOptions({ ...downloadOptions, summary: checked === true })} />
+              <Checkbox
+                id="download-summary"
+                checked={downloadOptions.summary}
+                onCheckedChange={(checked) => setDownloadOptions({ ...downloadOptions, summary: checked === true })}
+              />
               <label htmlFor="download-summary" className="text-sm font-medium cursor-pointer">
                 Download summary
               </label>
@@ -1184,7 +1248,9 @@ export function ChatArea({
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">Sends this conversation to the selected workspace&apos;s Saved Files.</p>
+              <p className="text-xs text-muted-foreground">
+                Sends this conversation to the selected workspace&apos;s Saved Files.
+              </p>
               <Button onClick={handleShareSendToWorkspace} className="w-full">
                 Send
               </Button>
@@ -1199,7 +1265,8 @@ export function ChatArea({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete File</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete &quot;{fileToDelete !== null ? uploadedFiles[fileToDelete]?.file.name : ""}&quot;? This action cannot be undone.
+              Are you sure you want to delete &quot;
+              {fileToDelete !== null ? uploadedFiles[fileToDelete]?.file.name : ""}&quot;? This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1223,7 +1290,10 @@ export function ChatArea({
       <Dialog open={showFileViewer} onOpenChange={setShowFileViewer}>
         <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col overflow-hidden">
           <DialogHeader className="min-w-0 flex-shrink-0">
-            <DialogTitle className="pr-8 break-words break-all overflow-wrap-anywhere leading-relaxed" style={{ wordBreak: "break-all", overflowWrap: "anywhere", maxWidth: "100%", lineHeight: "1.6" }}>
+            <DialogTitle
+              className="pr-8 break-words break-all overflow-wrap-anywhere leading-relaxed"
+              style={{ wordBreak: "break-all", overflowWrap: "anywhere", maxWidth: "100%", lineHeight: "1.6" }}
+            >
               {selectedFile?.file.name}
             </DialogTitle>
             <DialogDescription>File size: {selectedFile ? formatFileSize(selectedFile.file.size) : ""}</DialogDescription>
