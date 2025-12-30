@@ -560,6 +560,14 @@ export function ChatArea({
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
+  
+  const fileKey = (f: File) => `${f.name}::${f.size}::${f.lastModified}`;
+
+  const removeUploadedByFile = (file: File) => {
+    const idx = uploadedFiles.findIndex((u) => fileKey(u.file) === fileKey(file));
+    if (idx >= 0) onRemoveFile(idx);
+  };
+
 
   // ✅ useObjectUrlCache: for image thumbnails (uploaded + pending)
   const allThumbFiles = React.useMemo(() => {
@@ -579,7 +587,7 @@ export function ChatArea({
   }) => {
     const ext = file.name.toLowerCase();
     const isImage = [".jpg", ".jpeg", ".png", ".gif", ".webp"].some((e) => ext.endsWith(e));
-
+  
     const label = ext.endsWith(".pdf")
       ? "PDF"
       : ext.endsWith(".pptx") || ext.endsWith(".ppt")
@@ -589,59 +597,57 @@ export function ChatArea({
       : isImage
       ? "Image"
       : "File";
-
+  
     const thumbUrl = isImage ? getOrCreate(file) : null;
-
-    // ✅ FIX: uploaded remove by File; pending remove by File (not index)
-    // ✅ FIX: uploaded remove by INDEX (matches props); pending remove in local state
+  
     const handleRemove = () => {
       if (source === "uploaded") {
+        // 关键：仍然走 index 删除（或按 file 找 index）
         onRemoveFile(index);
+        // 如果你更想稳一点（不依赖 index），用下面这一行替代上面那行：
+        // removeUploadedByFile(file);
       } else {
-        // pending: index is the map index of pendingFiles
-        setPendingFiles((prev) => prev.filter((_, i) => i !== index));
+        setPendingFiles((prev) => prev.filter((p) => fileKey(p.file) !== fileKey(file)));
       }
     };
-
-    const stopAll = (e: any) => {
-      e.preventDefault();
-      e.stopPropagation();
-      // @ts-ignore
-      e.nativeEvent?.stopImmediatePropagation?.();
-    };
-
+  
     return (
-      <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 shadow-sm w-[340px] max-w-full">
+      <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-sm w-[320px] max-w-full">
+        {/* 叉叉：只 stopPropagation，不要一堆 stopImmediatePropagation，避免某些浏览器/事件链出问题 */}
         <button
           type="button"
           aria-label="Remove file"
           title="Remove"
-          onMouseDown={stopAll}
-          onPointerDown={stopAll}
-          onTouchStart={stopAll}
           onClick={(e) => {
-            stopAll(e);
+            e.stopPropagation();
             handleRemove();
           }}
-          className="h-6 w-6 rounded-full border border-border bg-background flex items-center justify-center hover:bg-muted"
+          className="h-7 w-7 rounded-full border border-border bg-background flex items-center justify-center hover:bg-muted flex-shrink-0"
         >
           <X className="h-4 w-4" />
         </button>
-
+  
+        {/* 文本区 */}
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium truncate" title={file.name}>
             {file.name}
           </div>
           <div className="text-xs text-muted-foreground">{label}</div>
         </div>
-
+  
+        {/* ✅ 缩略图：更小更干净 */}
         {isImage ? (
-          <div className="relative h-14 w-14 flex-shrink-0 rounded-lg overflow-hidden border border-border">
+          <div className="relative h-10 w-10 flex-shrink-0 rounded-lg overflow-hidden border border-border bg-muted">
             {thumbUrl ? (
-              <img src={thumbUrl} alt={file.name} className="h-full w-full object-cover" draggable={false} />
+              <img
+                src={thumbUrl}
+                alt={file.name}
+                className="h-full w-full object-cover"
+                draggable={false}
+              />
             ) : (
-              <div className="h-full w-full flex items-center justify-center bg-muted">
-                <ImageIcon className="h-5 w-5 text-muted-foreground" />
+              <div className="h-full w-full flex items-center justify-center">
+                <ImageIcon className="h-4 w-4 text-muted-foreground" />
               </div>
             )}
           </div>
