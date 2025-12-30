@@ -1,5 +1,4 @@
-throw new Error("HF DEBUG: sidebar/LeftSidebar.tsx is running");
-
+// web/src/components/sidebar/LeftSidebar.tsx
 import React from "react";
 import { Separator } from "../ui/separator";
 
