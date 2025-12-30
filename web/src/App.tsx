@@ -670,9 +670,10 @@ function App() {
     const newFiles: UploadedFile[] = files.map((file) => ({ file, type: "other" as FileType }));
     setUploadedFiles((prev) => [...prev, ...newFiles]);
   };
+  
 
-  const handleRemoveFile = (index: number) => {
-    setUploadedFiles((prev) => prev.filter((_, i) => i !== index));
+  const handleRemoveFile = (index: File) => {
+    setUploadedFiles((prev) => prev.filter((u) => u.file !== file));
   };
 
   // ✅ CRITICAL FIX:
