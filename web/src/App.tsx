@@ -908,28 +908,31 @@ function App() {
 
 
   // =========================
-  // ✅ File Upload (FIXED)
+  // File Upload (FIXED)
   // =========================
   const handleFileUpload = (files: File[]) => {
     const newFiles: UploadedFile[] = files.map((file) => ({ file, type: "other" as FileType }));
     setUploadedFiles((prev) => [...prev, ...newFiles]);
   };
-
-  const handleRemoveFile = (file: File) => setUploadedFiles(prev => prev.filter((_, i) => i !== index));
-
-
-  const handleFileTypeChange = async (index: number, type: FileType) => {
-    if (!user) return;
-
-    let targetFile: File | undefined;
-
+  
+  // FIX: ChatArea expects index-based removal
+  const handleRemoveFile = (index: number) => {
     setUploadedFiles((prev) => {
       if (index < 0 || index >= prev.length) return prev;
-
-      const next = prev.map((f, i) => (i === index ? { ...f, type } : f));
-      targetFile = next[index]?.file;
+  
+      const removed = prev[index]?.file;
+      const next = prev.filter((_, i) => i !== index);
+  
+      // 同步清理 fingerprints：否则同一个文件删除后可能无法再次触发 upload/type change
+      if (removed) {
+        const fp = `${removed.name}::${removed.size}::${removed.lastModified}`;
+        uploadedFingerprintsRef.current.delete(fp);
+      }
+  
       return next;
     });
+  };
+
 
     if (!targetFile) return;
 
