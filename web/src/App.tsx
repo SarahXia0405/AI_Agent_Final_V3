@@ -12,10 +12,10 @@ import { Button } from "./components/ui/button";
 import { Toaster } from "./components/ui/sonner";
 import { toast } from "sonner";
 
-// ✅ backend API bindings
+// backend API bindings
 import { apiChat, apiUpload, apiMemoryline } from "./lib/api";
 
-// ✅ NEW: review-star logic
+// NEW: review-star logic
 import {
   type ReviewStarState,
   type ReviewEventType,
