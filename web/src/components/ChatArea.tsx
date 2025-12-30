@@ -596,26 +596,36 @@ export function ChatArea({
         {/* ✅ FIX: type="button" + preventDefault/stopPropagation + direct remove */}
         <button
           type="button"
-          className="h-6 w-6 rounded-full border border-border bg-background flex items-center justify-center hover:bg-muted"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-
-            // If user is previewing this file, close viewer safely
-            setSelectedFile((prev) => {
-              if (!prev) return prev;
-              if (prev.index === index) return null;
-              return prev;
-            });
-            setShowFileViewer(false);
-
-            onRemoveFile(index);
-          }}
           aria-label="Remove file"
           title="Remove"
+          onMouseDown={(e) => {
+            // ✅ 关键：在 mouseDown 就拦截，防止 <label> / 外层点击先触发
+            e.preventDefault();
+            e.stopPropagation();
+            // @ts-ignore
+            e.nativeEvent?.stopImmediatePropagation?.();
+          }}
+          onPointerDown={(e) => {
+            // ✅ 兼容触控/Pointer 事件
+            e.preventDefault();
+            e.stopPropagation();
+            // @ts-ignore
+            e.nativeEvent?.stopImmediatePropagation?.();
+          }}
+          onClick={(e) => {
+            // ✅ 双保险：click 也拦截
+            e.preventDefault();
+            e.stopPropagation();
+            // @ts-ignore
+            e.nativeEvent?.stopImmediatePropagation?.();
+        
+            onRemoveFile(index);
+          }}
+          className="h-6 w-6 rounded-full border border-border bg-background flex items-center justify-center hover:bg-muted"
         >
           <X className="h-4 w-4" />
         </button>
+
 
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium truncate" title={file.name}>
