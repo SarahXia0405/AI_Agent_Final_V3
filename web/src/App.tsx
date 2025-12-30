@@ -915,7 +915,8 @@ function App() {
     setUploadedFiles((prev) => [...prev, ...newFiles]);
   };
 
-  const handleRemoveFile = (file: File) => setUploadedFiles((prev) => prev.filter((u) => u.file !== file));
+  const handleRemoveFile = (file: File) => setUploadedFiles(prev => prev.filter((_, i) => i !== index));
+
 
   const handleFileTypeChange = async (index: number, type: FileType) => {
     if (!user) return;
