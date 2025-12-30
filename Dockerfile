@@ -6,7 +6,7 @@ WORKDIR /web
 COPY web/package*.json ./
 RUN npm install
 COPY web/ ./
-RUN npm run build   # -> outputs /web/build (per your log)
+RUN npm run build
 
 # =========================
 # 2) API runtime stage
@@ -14,6 +14,11 @@ RUN npm run build   # -> outputs /web/build (per your log)
 FROM python:3.11-slim
 
 WORKDIR /app
+
+# ✅ Dev Mode needs git for injected "git config" steps
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends git ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
 
 # ---- Python deps ----
 COPY requirements.txt /app/requirements.txt
@@ -25,7 +30,6 @@ COPY api/ /app/api/
 # ---- Copy built web assets ----
 COPY --from=web_builder /web/build /app/web/build
 
-# ---- Run API (serves web build too) ----
 ENV PORT=7860
 EXPOSE 7860
 CMD ["uvicorn", "api.server:app", "--host", "0.0.0.0", "--port", "7860"]
