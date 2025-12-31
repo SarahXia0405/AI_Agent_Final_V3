@@ -608,19 +608,25 @@ export function ChatArea({
     setIsDragging(false);
   };
 
+
+  const MAX_UPLOAD_FILES = 10;
+  
+  // --------------------
+  // handleDro
+  // --------------------
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
     if (!isLoggedIn) return;
-
+  
     const fileList = e.dataTransfer.files;
     const files: File[] = [];
     for (let i = 0; i < fileList.length; i++) {
       const f = fileList.item(i);
       if (f) files.push(f);
     }
-
+  
     const validFiles = files.filter((file) => {
       const ext = file.name.toLowerCase();
       return [
@@ -636,43 +642,101 @@ export function ChatArea({
         ".ppt",
       ].some((allowed) => ext.endsWith(allowed));
     });
-
-    if (validFiles.length > 0) {
-      setPendingFiles(validFiles.map((file) => ({ file, type: "other" as FileType })));
-      setShowTypeDialog(true);
-    } else {
+  
+    if (validFiles.length === 0) {
       toast.error("Please upload .pdf, .docx, .pptx, or image files");
+      return;
     }
+  
+    // ✅ limit total files per conversation
+    const currentCount = uploadedFiles.length + pendingFiles.length;
+    const remaining = MAX_UPLOAD_FILES - currentCount;
+  
+    if (remaining <= 0) {
+      toast.error(`Each conversation can upload up to ${MAX_UPLOAD_FILES} files.`);
+      return;
+    }
+  
+    const accepted = validFiles.slice(0, remaining);
+    const rejected = validFiles.length - accepted.length;
+  
+    if (rejected > 0) {
+      toast.warning(
+        `Only the first ${accepted.length} file(s) were added (max ${MAX_UPLOAD_FILES}).`
+      );
+    }
+  
+    // ✅ append, do NOT overwrite existing pending
+    setPendingFiles((prev) => [
+      ...prev,
+      ...accepted.map((file) => ({ file, type: "other" as FileType })),
+    ]);
+  
+    setShowTypeDialog(true);
   };
 
+  // --------------------
+  // handleFileSelect
+  // --------------------
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []) as File[];
-    if (files.length > 0) {
-      const validFiles = files.filter((file) => {
-        const ext = file.name.toLowerCase();
-        return [
-          ".pdf",
-          ".docx",
-          ".pptx",
-          ".jpg",
-          ".jpeg",
-          ".png",
-          ".gif",
-          ".webp",
-          ".doc",
-          ".ppt",
-        ].some((allowed) => ext.endsWith(allowed));
-      });
-
-      if (validFiles.length > 0) {
-        setPendingFiles(validFiles.map((file) => ({ file, type: "other" as FileType })));
-        setShowTypeDialog(true);
-      } else {
-        toast.error("Please upload .pdf, .docx, .pptx, or image files");
-      }
+  
+    if (files.length === 0) {
+      e.target.value = "";
+      return;
     }
+  
+    const validFiles = files.filter((file) => {
+      const ext = file.name.toLowerCase();
+      return [
+        ".pdf",
+        ".docx",
+        ".pptx",
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".gif",
+        ".webp",
+        ".doc",
+        ".ppt",
+      ].some((allowed) => ext.endsWith(allowed));
+    });
+  
+    if (validFiles.length === 0) {
+      toast.error("Please upload .pdf, .docx, .pptx, or image files");
+      e.target.value = "";
+      return;
+    }
+  
+    // limit total files per conversation
+    const currentCount = uploadedFiles.length + pendingFiles.length;
+    const remaining = MAX_UPLOAD_FILES - currentCount;
+  
+    if (remaining <= 0) {
+      toast.error(`Each conversation can upload up to ${MAX_UPLOAD_FILES} files.`);
+      e.target.value = "";
+      return;
+    }
+  
+    const accepted = validFiles.slice(0, remaining);
+    const rejected = validFiles.length - accepted.length;
+  
+    if (rejected > 0) {
+      toast.warning(
+        `Only the first ${accepted.length} file(s) were added (max ${MAX_UPLOAD_FILES}).`
+      );
+    }
+  
+    // append, do NOT overwrite existing pending
+    setPendingFiles((prev) => [
+      ...prev,
+      ...accepted.map((file) => ({ file, type: "other" as FileType })),
+    ]);
+  
+    setShowTypeDialog(true);
     e.target.value = "";
   };
+  
 
   const handleConfirmUpload = () => {
     onFileUpload(pendingFiles.map((pf) => pf.file));
@@ -717,14 +781,14 @@ export function ChatArea({
 
   const fileKey = (f: File) => `${f.name}::${f.size}::${f.lastModified}`;
 
-  // ✅ useObjectUrlCache: for image thumbnails (uploaded + pending)
+  // useObjectUrlCache: for image thumbnails (uploaded + pending)
   const allThumbFiles = useMemo(() => {
     return [...uploadedFiles.map((u) => u.file), ...pendingFiles.map((p) => p.file)];
   }, [uploadedFiles, pendingFiles]);
 
   const { getOrCreate } = useObjectUrlCache(allThumbFiles);
 
-  // ✅ NEW: a compact "chip" UI (the one with left X)
+  // NEW: a compact "chip" UI (the one with left X)
   const FileChip = ({
     file,
     index,
