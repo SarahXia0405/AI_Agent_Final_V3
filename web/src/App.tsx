@@ -1423,7 +1423,7 @@ function App() {
                 availableCourses={availableCourses}
                 showReviewBanner={showReviewBanner}
                 onReviewActivity={handleReviewActivity}
-                currentUserId={user?.user_id}
+                currentUserId={user?.email}
                 docType={"Syllabus"} 
               />
             </div>
