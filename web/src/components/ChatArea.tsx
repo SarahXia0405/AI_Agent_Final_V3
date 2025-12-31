@@ -173,16 +173,17 @@ function FileViewerContent({ file }: { file: File }) {
   }
 
   if (isPdfFile(file.name)) {
-    // 强制给 pdf MIME，避免 file.type 为空导致 Chrome 拦截
+    // Force pdf MIME to avoid browser blocking when file.type is empty
     const pdfBlob = new Blob([file], { type: "application/pdf" });
     const pdfUrl = URL.createObjectURL(pdfBlob);
-  
+
     return (
       <div className="w-full h-[70vh] border rounded-lg overflow-hidden">
         <object data={pdfUrl} type="application/pdf" className="w-full h-full">
           <div className="p-3 space-y-2">
             <div className="text-sm text-muted-foreground">
-              PDF preview is blocked by your browser. Please open it in a new tab or download.
+              PDF preview is blocked by your browser. Please open it in a new tab
+              or download.
             </div>
             <div className="flex gap-2">
               <a
@@ -216,7 +217,8 @@ function FileViewerContent({ file }: { file: File }) {
   return (
     <div className="space-y-3">
       <div className="text-sm text-muted-foreground">
-        Preview is not available for this {kind} format in the browser without conversion.
+        Preview is not available for this {kind} format in the browser without
+        conversion.
       </div>
       <a
         href={url}
@@ -228,6 +230,61 @@ function FileViewerContent({ file }: { file: File }) {
     </div>
   );
 }
+
+// --------------------------
+// ✅ Profile Init Flow (Ask mode)
+// --------------------------
+type InitStatus = "idle" | "offered" | "asking" | "generating" | "done";
+
+type InitQ = {
+  id: string;
+  title: string;
+  placeholder?: string;
+};
+
+const INIT_QUESTIONS: InitQ[] = [
+  {
+    id: "course_goal",
+    title: "What’s the single most important outcome you want from this course?",
+    placeholder:
+      "e.g., understand LLM basics, build a project, prep for an exam, apply to work…",
+  },
+  {
+    id: "background",
+    title: "What’s your current background (major, job, or anything relevant)?",
+    placeholder: "One sentence is totally fine.",
+  },
+  {
+    id: "ai_experience",
+    title: "Have you worked with AI/LLMs before? If yes, at what level?",
+    placeholder: "e.g., none / used ChatGPT / built small projects / research…",
+  },
+  {
+    id: "python_level",
+    title: "How comfortable are you with Python? (Beginner / Intermediate / Advanced)",
+    placeholder: "Type one: Beginner / Intermediate / Advanced",
+  },
+  {
+    id: "preferred_format",
+    title: "What helps you learn best? (You can list multiple, separated by commas)",
+    placeholder: "Step-by-step, examples, visuals, concise answers, Socratic questions…",
+  },
+  {
+    id: "pace",
+    title: "What pace do you prefer from me? (Fast / Steady / Very detailed)",
+    placeholder: "Type one: Fast / Steady / Very detailed",
+  },
+  {
+    id: "biggest_pain",
+    title: "Where do you typically get stuck when learning technical topics?",
+    placeholder: "Concepts, tools, task breakdown, math, confidence, time management…",
+  },
+  {
+    id: "support_pref",
+    title: "When you’re unsure, how should I support you?",
+    placeholder: "Hints first / guided questions / direct answer / ask then answer…",
+  },
+];
 
 export function ChatArea({
   messages,
@@ -294,6 +351,18 @@ export function ChatArea({
   const [shareLink, setShareLink] = useState("");
   const [targetWorkspaceId, setTargetWorkspaceId] = useState<string>("");
 
+  // --------------------------
+  // ✅ Profile Init Flow state
+  // --------------------------
+  const [initStatus, setInitStatus] = useState<InitStatus>("idle");
+  const [initNeedOffer, setInitNeedOffer] = useState(false);
+  const [initStep, setInitStep] = useState(0);
+  const [initAnswers, setInitAnswers] = useState<Record<string, any>>({});
+  const [generatedBio, setGeneratedBio] = useState<string>("");
+
+  const initLocked =
+    chatMode === "ask" && (initStatus === "asking" || initStatus === "generating");
+
   const courses =
     availableCourses.length > 0
       ? availableCourses
@@ -354,7 +423,8 @@ export function ChatArea({
     if (messages.length > previousMessagesLength.current) {
       const el = scrollContainerRef.current;
       if (el) {
-        const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 240;
+        const nearBottom =
+          el.scrollHeight - el.scrollTop - el.clientHeight < 240;
         if (nearBottom) scrollToBottom("smooth");
       }
     }
@@ -377,28 +447,142 @@ export function ChatArea({
     return () => container.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const handleSubmit = (e: React.FormEvent | React.KeyboardEvent) => {
+  // ✅ Check if we should run profile init flow (Ask mode only)
+  useEffect(() => {
+    // Leaving Ask: reset in-progress init to avoid stale state on other tabs
+    if (chatMode !== "ask") {
+      if (initStatus === "asking" || initStatus === "generating") {
+        setInitStatus("idle");
+        setInitNeedOffer(false);
+        setInitStep(0);
+        setInitAnswers({});
+        setGeneratedBio("");
+      }
+      return;
+    }
+
+    if (!isLoggedIn) return;
+    if (!currentUserId) return;
+
+    // already decided this session
+    if (initStatus !== "idle") return;
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const r = await fetch(
+          `/api/profile/status?user_id=${encodeURIComponent(currentUserId)}`
+        );
+        if (!r.ok) return;
+        const j = await r.json();
+        if (cancelled) return;
+
+        if (j?.need_init) {
+          setInitNeedOffer(true);
+          setInitStatus("offered");
+        }
+      } catch {
+        // ignore
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoggedIn, chatMode, currentUserId, initStatus]);
+
+  const handleSubmit = async (e: React.FormEvent | React.KeyboardEvent) => {
     e.preventDefault();
     if (!isLoggedIn) return;
-  
-    // 允许 “只发文件不发文字”
+
+    // ✅ INIT FLOW: treat input as the answer to the current init question
+    if (chatMode === "ask" && initStatus === "asking") {
+      const text = input.trim();
+      if (!text) return;
+
+      const q = INIT_QUESTIONS[initStep];
+      if (!q) {
+        // safety: out of range => reset
+        setInitStatus("idle");
+        setInitNeedOffer(false);
+        setInitStep(0);
+        setInitAnswers({});
+        setGeneratedBio("");
+        return;
+      }
+
+      const nextAnswers = { ...initAnswers, [q.id]: text };
+
+      setInitAnswers(nextAnswers);
+      setInput("");
+
+      const nextStep = initStep + 1;
+
+      // Ensure next bubble visible
+      setTimeout(() => scrollToBottom("smooth"), 0);
+
+      // finished -> generate bio + save to backend
+      if (nextStep >= INIT_QUESTIONS.length) {
+        setInitStatus("generating");
+
+        if (!currentUserId) {
+          toast.error("Missing user id. Please re-login and try again.");
+          setInitStatus("asking");
+          return;
+        }
+
+        try {
+          const r = await fetch("/api/profile/init_submit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              user_id: currentUserId,
+              answers: nextAnswers,
+              language_preference: "English",
+            }),
+          });
+
+          if (!r.ok) throw new Error("init_submit failed");
+          const j = await r.json();
+
+          setGeneratedBio(j?.bio || "");
+          setInitStatus("done");
+          setInitNeedOffer(false);
+
+          // reset for future sessions if needed
+          setInitStep(0);
+          setInitAnswers({});
+
+          setTimeout(() => scrollToBottom("smooth"), 0);
+        } catch {
+          toast.error("Sorry — I couldn’t generate your Bio. Please try again.");
+          setInitStatus("asking");
+        }
+
+        return;
+      }
+
+      // go next question
+      setInitStep(nextStep);
+      return;
+    }
+
+    // ---------------------------
+    // ORIGINAL behavior (unchanged)
+    // ---------------------------
     const hasText = !!input.trim();
     const hasFiles = uploadedFiles.length > 0;
-  
+
     if (!hasText && !hasFiles) return;
-  
+
     if (chatMode === "review") onReviewActivity?.("send_message");
-  
-    // 发送消息（App 侧应读取当前 uploadedFiles 并一起发给后端）
+
     onSendMessage(input);
-  
-    // 清空输入框
+
     setInput("");
-  
-    // 清空 pending（避免残留在输入区）
     setPendingFiles([]);
-  
-    // 关键：清空已上传文件（倒序删，避免 index 移动）
+
     for (let i = uploadedFiles.length - 1; i >= 0; i--) {
       onRemoveFile(i);
     }
@@ -616,6 +800,7 @@ export function ChatArea({
     e.preventDefault();
     e.stopPropagation();
     if (!isLoggedIn) return;
+    if (initLocked) return;
     setIsDragging(true);
   };
 
@@ -625,25 +810,25 @@ export function ChatArea({
     setIsDragging(false);
   };
 
-
   const MAX_UPLOAD_FILES = 10;
-  
+
   // --------------------
-  // handleDro
+  // handleDrop
   // --------------------
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
     if (!isLoggedIn) return;
-  
+    if (initLocked) return;
+
     const fileList = e.dataTransfer.files;
     const files: File[] = [];
     for (let i = 0; i < fileList.length; i++) {
       const f = fileList.item(i);
       if (f) files.push(f);
     }
-  
+
     const validFiles = files.filter((file) => {
       const ext = file.name.toLowerCase();
       return [
@@ -659,36 +844,36 @@ export function ChatArea({
         ".ppt",
       ].some((allowed) => ext.endsWith(allowed));
     });
-  
+
     if (validFiles.length === 0) {
       toast.error("Please upload .pdf, .docx, .pptx, or image files");
       return;
     }
-  
+
     // ✅ limit total files per conversation
     const currentCount = uploadedFiles.length + pendingFiles.length;
     const remaining = MAX_UPLOAD_FILES - currentCount;
-  
+
     if (remaining <= 0) {
       toast.error(`Each conversation can upload up to ${MAX_UPLOAD_FILES} files.`);
       return;
     }
-  
+
     const accepted = validFiles.slice(0, remaining);
     const rejected = validFiles.length - accepted.length;
-  
+
     if (rejected > 0) {
       toast.warning(
         `Only the first ${accepted.length} file(s) were added (max ${MAX_UPLOAD_FILES}).`
       );
     }
-  
+
     // ✅ append, do NOT overwrite existing pending
     setPendingFiles((prev) => [
       ...prev,
       ...accepted.map((file) => ({ file, type: "other" as FileType })),
     ]);
-  
+
     setShowTypeDialog(true);
   };
 
@@ -697,12 +882,12 @@ export function ChatArea({
   // --------------------
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []) as File[];
-  
+
     if (files.length === 0) {
       e.target.value = "";
       return;
     }
-  
+
     const validFiles = files.filter((file) => {
       const ext = file.name.toLowerCase();
       return [
@@ -718,42 +903,41 @@ export function ChatArea({
         ".ppt",
       ].some((allowed) => ext.endsWith(allowed));
     });
-  
+
     if (validFiles.length === 0) {
       toast.error("Please upload .pdf, .docx, .pptx, or image files");
       e.target.value = "";
       return;
     }
-  
+
     // limit total files per conversation
     const currentCount = uploadedFiles.length + pendingFiles.length;
     const remaining = MAX_UPLOAD_FILES - currentCount;
-  
+
     if (remaining <= 0) {
       toast.error(`Each conversation can upload up to ${MAX_UPLOAD_FILES} files.`);
       e.target.value = "";
       return;
     }
-  
+
     const accepted = validFiles.slice(0, remaining);
     const rejected = validFiles.length - accepted.length;
-  
+
     if (rejected > 0) {
       toast.warning(
         `Only the first ${accepted.length} file(s) were added (max ${MAX_UPLOAD_FILES}).`
       );
     }
-  
+
     // append, do NOT overwrite existing pending
     setPendingFiles((prev) => [
       ...prev,
       ...accepted.map((file) => ({ file, type: "other" as FileType })),
     ]);
-  
+
     setShowTypeDialog(true);
     e.target.value = "";
   };
-  
 
   const handleConfirmUpload = () => {
     onFileUpload(pendingFiles.map((pf) => pf.file));
@@ -777,7 +961,9 @@ export function ChatArea({
   };
 
   const handlePendingFileTypeChange = (index: number, type: FileType) => {
-    setPendingFiles((prev) => prev.map((pf, i) => (i === index ? { ...pf, type } : pf)));
+    setPendingFiles((prev) =>
+      prev.map((pf, i) => (i === index ? { ...pf, type } : pf))
+    );
   };
 
   // File helpers
@@ -786,7 +972,8 @@ export function ChatArea({
     if (ext.endsWith(".pdf")) return FileText;
     if (ext.endsWith(".docx") || ext.endsWith(".doc")) return File;
     if (ext.endsWith(".pptx") || ext.endsWith(".ppt")) return Presentation;
-    if ([".jpg", ".jpeg", ".png", ".gif", ".webp"].some((e) => ext.endsWith(e))) return ImageIcon;
+    if ([".jpg", ".jpeg", ".png", ".gif", ".webp"].some((e) => ext.endsWith(e)))
+      return ImageIcon;
     return File;
   };
 
@@ -805,7 +992,7 @@ export function ChatArea({
 
   const { getOrCreate } = useObjectUrlCache(allThumbFiles);
 
-  // NEW: a compact "chip" UI (the one with left X)
+  // NEW: a compact "chip" UI
   const FileChip = ({
     file,
     index,
@@ -816,7 +1003,9 @@ export function ChatArea({
     source: "uploaded" | "pending";
   }) => {
     const ext = file.name.toLowerCase();
-    const isImage = [".jpg", ".jpeg", ".png", ".gif", ".webp"].some((e) => ext.endsWith(e));
+    const isImage = [".jpg", ".jpeg", ".png", ".gif", ".webp"].some((e) =>
+      ext.endsWith(e)
+    );
 
     const isPdf = ext.endsWith(".pdf");
     const isPpt = ext.endsWith(".ppt") || ext.endsWith(".pptx");
@@ -861,7 +1050,6 @@ export function ChatArea({
           <div className="text-xs text-muted-foreground">{label}</div>
         </div>
 
-        {/* ✅ Thumbnail (image preview or file icon) */}
         <div className="relative h-10 w-10 flex-shrink-0 rounded-lg overflow-hidden border border-border bg-muted">
           {isImage ? (
             thumbUrl ? (
@@ -978,18 +1166,24 @@ export function ChatArea({
             variant="ghost"
             size="icon"
             onClick={handleSaveClick}
-            disabled={!isLoggedIn}
-            className={`h-8 w-8 rounded-md hover:bg-muted/50 ${isCurrentChatSaved() ? "text-primary" : ""}`}
+            disabled={!isLoggedIn || initLocked}
+            className={`h-8 w-8 rounded-md hover:bg-muted/50 ${
+              isCurrentChatSaved() ? "text-primary" : ""
+            }`}
             title={isCurrentChatSaved() ? "Unsave" : "Save"}
           >
-            <Bookmark className={`h-4 w-4 ${isCurrentChatSaved() ? "fill-primary text-primary" : ""}`} />
+            <Bookmark
+              className={`h-4 w-4 ${
+                isCurrentChatSaved() ? "fill-primary text-primary" : ""
+              }`}
+            />
           </Button>
 
           <Button
             variant="ghost"
             size="icon"
             onClick={handleOpenDownloadDialog}
-            disabled={!isLoggedIn}
+            disabled={!isLoggedIn || initLocked}
             className="h-8 w-8 rounded-md hover:bg-muted/50"
             title="Download"
           >
@@ -1000,7 +1194,7 @@ export function ChatArea({
             variant="ghost"
             size="icon"
             onClick={handleShareClick}
-            disabled={!isLoggedIn}
+            disabled={!isLoggedIn || initLocked}
             className="h-8 w-8 rounded-md hover:bg-muted/50"
             title="Share"
           >
@@ -1010,7 +1204,7 @@ export function ChatArea({
           <Button
             variant="outline"
             onClick={handleClearClick}
-            disabled={!isLoggedIn}
+            disabled={!isLoggedIn || initLocked}
             className="h-8 px-3 gap-2 rounded-md border border-border disabled:opacity-60 !bg-[var(--card)] !text-[var(--card-foreground)] hover:!opacity-90 [&_svg]:!text-[var(--card-foreground)] [&_span]:!text-[var(--card-foreground)]"
             title="New Chat"
           >
@@ -1034,7 +1228,9 @@ export function ChatArea({
                   message={message}
                   showSenderInfo={spaceType === "group"}
                   isFirstGreeting={
-                    (message.id === "1" || message.id === "review-1" || message.id === "quiz-1") &&
+                    (message.id === "1" ||
+                      message.id === "review-1" ||
+                      message.id === "quiz-1") &&
                     message.role === "assistant"
                   }
                   showNextButton={message.showNextButton && !isAppTyping}
@@ -1045,14 +1241,22 @@ export function ChatArea({
                   docType={docType}
                 />
 
-                {chatMode === "review" && message.id === "review-1" && message.role === "assistant" && (
-                  <div className="flex gap-2 justify-start px-4">
-                    <div className="w-10 h-10 flex-shrink-0" />
-                    <div className="w-full" style={{ maxWidth: "min(770px, calc(100% - 2rem))" }}>
-                      <SmartReview onReviewTopic={handleReviewTopic} onReviewAll={handleReviewAll} />
+                {chatMode === "review" &&
+                  message.id === "review-1" &&
+                  message.role === "assistant" && (
+                    <div className="flex gap-2 justify-start px-4">
+                      <div className="w-10 h-10 flex-shrink-0" />
+                      <div
+                        className="w-full"
+                        style={{ maxWidth: "min(770px, calc(100% - 2rem))" }}
+                      >
+                        <SmartReview
+                          onReviewTopic={handleReviewTopic}
+                          onReviewAll={handleReviewAll}
+                        />
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
                 {chatMode === "quiz" &&
                   message.id === "quiz-1" &&
@@ -1061,7 +1265,10 @@ export function ChatArea({
                   !quizState.waitingForAnswer &&
                   !isAppTyping && (
                     <div className="flex justify-center py-4">
-                      <Button onClick={onStartQuiz} className="bg-red-500 hover:bg-red-600 text-white">
+                      <Button
+                        onClick={onStartQuiz}
+                        className="bg-red-500 hover:bg-red-600 text-white"
+                      >
                         Start Quiz
                       </Button>
                     </div>
@@ -1069,10 +1276,148 @@ export function ChatArea({
               </React.Fragment>
             ))}
 
+            {/* ✅ Profile Init Offer (Ask mode only) */}
+            {chatMode === "ask" && initNeedOffer && initStatus === "offered" && (
+              <div className="flex gap-2 justify-start px-4">
+                <div className="w-10 h-10 rounded-full overflow-hidden bg-white flex items-center justify-center flex-shrink-0">
+                  <img
+                    src={clareAvatar}
+                    alt="Clare"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+
+                <div className="w-full" style={{ maxWidth: "min(770px, calc(100% - 2rem))" }}>
+                  <div className="rounded-2xl border bg-card px-4 py-3 space-y-3">
+                    <div className="font-semibold">
+                      Quick intro so I can personalize your experience
+                    </div>
+                    <div className="text-sm text-muted-foreground leading-relaxed">
+                      I’m Clare, your AI teaching assistant. If you’d like, we can
+                      answer a few short questions so I can tailor explanations,
+                      pacing, and practice to you. Your answers will be summarized
+                      into your Profile Bio and used only inside this platform.
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          setInitNeedOffer(false);
+                          setInitStatus("asking");
+                          setInitStep(0);
+                          setInitAnswers({});
+                          setGeneratedBio("");
+                          setTimeout(() => scrollToBottom("smooth"), 0);
+                        }}
+                      >
+                        Yes — let’s start
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={async () => {
+                          try {
+                            if (currentUserId) {
+                              await fetch("/api/profile/dismiss", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ user_id: currentUserId, days: 7 }),
+                              });
+                            }
+                          } catch {}
+                          setInitNeedOffer(false);
+                          setInitStatus("idle");
+                        }}
+                      >
+                        Maybe later
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ✅ Current init question bubble */}
+            {chatMode === "ask" && initStatus === "asking" && (
+              <div className="flex gap-2 justify-start px-4">
+                <div className="w-10 h-10 rounded-full overflow-hidden bg-white flex items-center justify-center flex-shrink-0">
+                  <img
+                    src={clareAvatar}
+                    alt="Clare"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+
+                <div
+                  className="bg-muted rounded-2xl px-4 py-3 w-full"
+                  style={{ maxWidth: "min(770px, calc(100% - 2rem))" }}
+                >
+                  <div className="text-sm font-medium mb-1">
+                    {INIT_QUESTIONS[initStep]?.title}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {INIT_QUESTIONS[initStep]?.placeholder ||
+                      "Just type your answer and press Send."}
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-2">
+                    Question {initStep + 1} of {INIT_QUESTIONS.length}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ✅ Generating bubble */}
+            {chatMode === "ask" && initStatus === "generating" && (
+              <div className="flex gap-2 justify-start px-4">
+                <div className="w-10 h-10 rounded-full overflow-hidden bg-white flex items-center justify-center flex-shrink-0">
+                  <img
+                    src={clareAvatar}
+                    alt="Clare"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="bg-muted rounded-2xl px-4 py-3">
+                  <div className="text-sm">
+                    Thanks — I’m generating your Profile Bio now…
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ✅ Done bubble with bio */}
+            {chatMode === "ask" && initStatus === "done" && !!generatedBio && (
+              <div className="flex gap-2 justify-start px-4">
+                <div className="w-10 h-10 rounded-full overflow-hidden bg-white flex items-center justify-center flex-shrink-0">
+                  <img
+                    src={clareAvatar}
+                    alt="Clare"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+
+                <div className="w-full" style={{ maxWidth: "min(770px, calc(100% - 2rem))" }}>
+                  <div className="bg-muted rounded-2xl px-4 py-3 space-y-2">
+                    <div className="text-sm font-medium">
+                      Thank you — I’ve saved this to your Profile Bio.
+                    </div>
+                    <div className="text-sm whitespace-pre-wrap">{generatedBio}</div>
+                    <div className="text-xs text-muted-foreground">
+                      You can update it anytime. I’ll use this to adapt explanations,
+                      pacing, and practice.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {isAppTyping && (
               <div className="flex gap-2 justify-start px-4">
                 <div className="w-10 h-10 rounded-full overflow-hidden bg-white flex items-center justify-center flex-shrink-0">
-                  <img src={clareAvatar} alt="Clare" className="w-full h-full object-cover" />
+                  <img
+                    src={clareAvatar}
+                    alt="Clare"
+                    className="w-full h-full object-cover"
+                  />
                 </div>
                 <div className="bg-muted rounded-2xl px-4 py-3">
                   <div className="flex gap-1">
@@ -1115,7 +1460,10 @@ export function ChatArea({
       )}
 
       {/* Composer */}
-      <div ref={composerRef} className="flex-shrink-0 bg-background/95 backdrop-blur-sm z-20 border-t border-border">
+      <div
+        ref={composerRef}
+        className="flex-shrink-0 bg-background/95 backdrop-blur-sm z-20 border-t border-border"
+      >
         <div className="max-w-4xl mx-auto px-4 py-4">
           {/* Uploaded Files Preview */}
           {(uploadedFiles.length > 0 || pendingFiles.length > 0) && (
@@ -1154,7 +1502,6 @@ export function ChatArea({
                     className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 cursor-pointer hover:bg-muted/40"
                     title="Click to preview"
                   >
-                    {/* ✅ Thumbnail (image preview or file icon) */}
                     <div className="h-10 w-10 flex-shrink-0 rounded-lg overflow-hidden border border-border bg-muted">
                       {isImage ? (
                         thumbUrl ? (
@@ -1189,10 +1536,11 @@ export function ChatArea({
                       size="icon"
                       onClick={(e) => {
                         e.preventDefault();
-                        e.stopPropagation(); // ✅ don't open viewer
+                        e.stopPropagation();
                         onRemoveFile(i);
                       }}
                       title="Remove"
+                      disabled={initLocked}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -1229,7 +1577,7 @@ export function ChatArea({
                         variant="ghost"
                         size="sm"
                         className="gap-1.5 h-8 px-2 text-xs hover:bg-muted/50"
-                        disabled={!isLoggedIn}
+                        disabled={!isLoggedIn || initLocked}
                         type="button"
                       >
                         <span>{modeLabels[learningMode]}</span>
@@ -1328,7 +1676,11 @@ export function ChatArea({
                   type="button"
                   size="icon"
                   variant="ghost"
-                  disabled={!isLoggedIn || (chatMode === "quiz" && !quizState.waitingForAnswer)}
+                  disabled={
+                    !isLoggedIn ||
+                    initLocked ||
+                    (chatMode === "quiz" && !quizState.waitingForAnswer)
+                  }
                   className="h-8 w-8 hover:bg-muted/50"
                   onClick={() => fileInputRef.current?.click()}
                   title="Upload files"
@@ -1356,7 +1708,11 @@ export function ChatArea({
                     ? "Ask me anything! Please provide context about your question..."
                     : "Ask Clare anything about the course or drag files here..."
                 }
-                disabled={!isLoggedIn || (chatMode === "quiz" && !quizState.waitingForAnswer)}
+                disabled={
+                  !isLoggedIn ||
+                  initLocked ||
+                  (chatMode === "quiz" && !quizState.waitingForAnswer)
+                }
                 className={`min-h-[80px] pl-4 pr-20 resize-none bg-background border-2 ${
                   isDragging ? "border-primary border-dashed" : "border-border"
                 }`}
@@ -1366,7 +1722,12 @@ export function ChatArea({
                 <Button
                   type="submit"
                   size="icon"
-                  disabled={(!input.trim() && uploadedFiles.length === 0) || !isLoggedIn}
+                  disabled={
+                    !isLoggedIn ||
+                    (chatMode === "ask" && initStatus === "asking"
+                      ? !input.trim()
+                      : !input.trim() && uploadedFiles.length === 0)
+                  }
                   className="h-8 w-8 rounded-full"
                 >
                   <Send className="h-4 w-4" />
@@ -1380,7 +1741,7 @@ export function ChatArea({
                 accept=".pdf,.docx,.pptx,.doc,.ppt,.jpg,.jpeg,.png,.gif,.webp"
                 onChange={handleFileSelect}
                 className="hidden"
-                disabled={!isLoggedIn}
+                disabled={!isLoggedIn || initLocked}
               />
             </div>
           </form>
@@ -1419,18 +1780,14 @@ export function ChatArea({
         </DialogContent>
       </Dialog>
 
-
-
-
-
-
-
       {/* Start New Conversation Confirmation Dialog */}
       <AlertDialog open={showClearDialog} onOpenChange={onCancelClear}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Start New Conversation</AlertDialogTitle>
-            <AlertDialogDescription>Would you like to save the current chat before starting a new conversation?</AlertDialogDescription>
+            <AlertDialogDescription>
+              Would you like to save the current chat before starting a new conversation?
+            </AlertDialogDescription>
 
             <Button
               variant="ghost"
@@ -1444,10 +1801,17 @@ export function ChatArea({
           </AlertDialogHeader>
 
           <AlertDialogFooter className="flex-col sm:flex-row gap-2 sm:justify-end">
-            <Button variant="outline" onClick={() => onConfirmClear(false)} className="sm:flex-1 sm:max-w-[200px]">
+            <Button
+              variant="outline"
+              onClick={() => onConfirmClear(false)}
+              className="sm:flex-1 sm:max-w-[200px]"
+            >
               Start New (Don't Save)
             </Button>
-            <AlertDialogAction onClick={() => onConfirmClear(true)} className="sm:flex-1 sm:max-w-[200px]">
+            <AlertDialogAction
+              onClick={() => onConfirmClear(true)}
+              className="sm:flex-1 sm:max-w-[200px]"
+            >
               Save & Start New
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -1482,7 +1846,13 @@ export function ChatArea({
           <div className="border rounded-lg bg-muted/40 flex flex-col max-h-64">
             <div className="flex items-center justify-between p-4 sticky top-0 bg-muted/40 border-b z-10">
               <span className="text-sm font-medium">Preview</span>
-              <Button variant="outline" size="sm" className="h-7 px-2 text-xs gap-1.5" onClick={handleCopyPreview} title="Copy preview">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 px-2 text-xs gap-1.5"
+                onClick={handleCopyPreview}
+                title="Copy preview"
+              >
                 <Copy className="h-3 w-3" />
                 Copy
               </Button>
@@ -1497,7 +1867,9 @@ export function ChatArea({
               <Checkbox
                 id="download-chat"
                 checked={downloadOptions.chat}
-                onCheckedChange={(checked) => setDownloadOptions({ ...downloadOptions, chat: checked === true })}
+                onCheckedChange={(checked) =>
+                  setDownloadOptions({ ...downloadOptions, chat: checked === true })
+                }
               />
               <label htmlFor="download-chat" className="text-sm font-medium cursor-pointer">
                 Download chat
@@ -1507,7 +1879,9 @@ export function ChatArea({
               <Checkbox
                 id="download-summary"
                 checked={downloadOptions.summary}
-                onCheckedChange={(checked) => setDownloadOptions({ ...downloadOptions, summary: checked === true })}
+                onCheckedChange={(checked) =>
+                  setDownloadOptions({ ...downloadOptions, summary: checked === true })
+                }
               />
               <label htmlFor="download-summary" className="text-sm font-medium cursor-pointer">
                 Download summary
@@ -1557,7 +1931,9 @@ export function ChatArea({
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">Sends this conversation to the selected workspace&apos;s Saved Files.</p>
+              <p className="text-xs text-muted-foreground">
+                Sends this conversation to the selected workspace&apos;s Saved Files.
+              </p>
               <Button onClick={handleShareSendToWorkspace} className="w-full">
                 Send
               </Button>
@@ -1566,13 +1942,15 @@ export function ChatArea({
         </DialogContent>
       </Dialog>
 
-      {/* Delete File Confirmation Dialog (kept, but if triggered, delete is correct now) */}
+      {/* Delete File Confirmation Dialog */}
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete File</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete &quot;{fileToDelete !== null ? uploadedFiles[fileToDelete]?.file.name : ""}&quot;? This action cannot be undone.
+              Are you sure you want to delete &quot;
+              {fileToDelete !== null ? uploadedFiles[fileToDelete]?.file.name : ""}
+              &quot;? This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1580,7 +1958,7 @@ export function ChatArea({
             <AlertDialogAction
               onClick={() => {
                 if (fileToDelete !== null) {
-                  onRemoveFile(fileToDelete); // ✅ pass index
+                  onRemoveFile(fileToDelete);
                   setFileToDelete(null);
                 }
                 setShowDeleteDialog(false);
@@ -1592,19 +1970,28 @@ export function ChatArea({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* File Viewer Dialog */}
+      {/* File Viewer Dialog (kept as in your original; redundant but unchanged) */}
       <Dialog open={showFileViewer} onOpenChange={setShowFileViewer}>
         <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col overflow-hidden">
           <DialogHeader className="min-w-0 flex-shrink-0">
             <DialogTitle
               className="pr-8 break-words break-all overflow-wrap-anywhere leading-relaxed"
-              style={{ wordBreak: "break-all", overflowWrap: "anywhere", maxWidth: "100%", lineHeight: "1.6" }}
+              style={{
+                wordBreak: "break-all",
+                overflowWrap: "anywhere",
+                maxWidth: "100%",
+                lineHeight: "1.6",
+              }}
             >
               {selectedFile?.file.name}
             </DialogTitle>
-            <DialogDescription>File size: {selectedFile ? formatFileSize(selectedFile.file.size) : ""}</DialogDescription>
+            <DialogDescription>
+              File size: {selectedFile ? formatFileSize(selectedFile.file.size) : ""}
+            </DialogDescription>
           </DialogHeader>
-          <div className="flex-1 min-h-0 overflow-y-auto mt-4">{selectedFile && <FileViewerContent file={selectedFile.file} />}</div>
+          <div className="flex-1 min-h-0 overflow-y-auto mt-4">
+            {selectedFile && <FileViewerContent file={selectedFile.file} />}
+          </div>
         </DialogContent>
       </Dialog>
 
@@ -1614,7 +2001,9 @@ export function ChatArea({
           <DialogContent className="sm:max-w-[425px]" style={{ zIndex: 99999 }}>
             <DialogHeader>
               <DialogTitle>Select File Types</DialogTitle>
-              <DialogDescription>Please select the type for each file you are uploading.</DialogDescription>
+              <DialogDescription>
+                Please select the type for each file you are uploading.
+              </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-3 max-h-64 overflow-y-auto">
@@ -1626,20 +2015,34 @@ export function ChatArea({
                       <Icon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm truncate">{pendingFile.file.name}</p>
-                        <p className="text-xs text-muted-foreground">{formatFileSize(pendingFile.file.size)}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatFileSize(pendingFile.file.size)}
+                        </p>
                       </div>
                     </div>
 
                     <div className="space-y-1">
                       <label className="text-xs text-muted-foreground">File Type</label>
-                      <Select value={pendingFile.type} onValueChange={(value) => handlePendingFileTypeChange(index, value as FileType)}>
+                      <Select
+                        value={pendingFile.type}
+                        onValueChange={(value) =>
+                          handlePendingFileTypeChange(index, value as FileType)
+                        }
+                      >
                         <SelectTrigger className="h-8 text-xs">
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent className="!z-[100000] !bg-background !text-foreground" style={{ zIndex: 100000 }}>
+                        <SelectContent
+                          className="!z-[100000] !bg-background !text-foreground"
+                          style={{ zIndex: 100000 }}
+                        >
                           <SelectItem value="syllabus">Syllabus</SelectItem>
-                          <SelectItem value="lecture-slides">Lecture Slides / PPT</SelectItem>
-                          <SelectItem value="literature-review">Literature Review / Paper</SelectItem>
+                          <SelectItem value="lecture-slides">
+                            Lecture Slides / PPT
+                          </SelectItem>
+                          <SelectItem value="literature-review">
+                            Literature Review / Paper
+                          </SelectItem>
                           <SelectItem value="other">Other Course Document</SelectItem>
                         </SelectContent>
                       </Select>
