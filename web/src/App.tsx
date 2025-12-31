@@ -666,15 +666,30 @@ function App() {
           language_preference: mapLanguagePref(language),
           doc_type: docType,
         });
-  
-        const refs = (r.refs || [])
-          .map((x) => {
-            const a = x?.source_file ? String(x.source_file) : "";
-            const b = x?.section ? String(x.section) : "";
-            const s = `${a}${a && b ? " — " : ""}${b}`.trim();
-            return s || null;
-          })
-          .filter(Boolean) as string[];
+
+        const normalizeRefs = (raw: any): string[] => {
+          const arr = Array.isArray(raw) ? raw : [];
+          return arr
+            .map((x) => {
+              //  Case A: backend already returns "file — pX#Y" strings
+              if (typeof x === "string") {
+                const s = x.trim();
+                return s ? s : null;
+              }
+        
+              //  Case B: backend returns { source_file, section }
+              const a = x?.source_file ? String(x.source_file) : "";
+              const b = x?.section ? String(x.section) : "";
+              const s = `${a}${a && b ? " — " : ""}${b}`.trim();
+              return s || null;
+            })
+            .filter(Boolean) as string[];
+        };
+        
+        //  support r.refs OR r.references (either name)
+        const refs = normalizeRefs((r as any).refs ?? (r as any).references);
+
+
   
         const assistantMessage: Message = {
           id: (Date.now() + 1).toString(),
