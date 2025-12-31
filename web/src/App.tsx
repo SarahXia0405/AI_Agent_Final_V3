@@ -47,6 +47,7 @@ export interface Message {
 export interface User {
   name: string;
   email: string;
+  bio?: string;
 }
 
 export interface GroupMember {
@@ -1486,6 +1487,9 @@ function App() {
                 onReviewActivity={handleReviewActivity}
                 currentUserId={user?.email}
                 docType={"Syllabus"} 
+                onProfileBioUpdate={(bio) => {
+                  setUser((prev) => (prev ? { ...prev, bio } : prev));
+                }}
               />
             </div>
           </main>
