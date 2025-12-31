@@ -24,6 +24,9 @@ import type { Message as MessageType } from "../App";
 import { toast } from "sonner";
 import clareAvatar from "../assets/dfe44dab3ad8cd93953eac4a3e68bd1a5f999653.png";
 
+// ✅ NEW: call backend feedback api
+import { apiFeedback } from "../lib/api";
+
 interface MessageProps {
   key?: React.Key;
   message: MessageType;
@@ -32,6 +35,11 @@ interface MessageProps {
   showNextButton?: boolean; // For quiz mode
   onNextQuestion?: () => void; // For quiz mode
   chatMode?: "ask" | "review" | "quiz"; // Current chat mode
+
+  // ✅ NEW: required for submitting feedback to backend
+  currentUserId?: string; // corresponds to backend user_id
+  learningMode?: string;
+  docType?: string;
 }
 
 // 反馈标签选项
@@ -96,6 +104,9 @@ export function Message({
   showNextButton = false,
   onNextQuestion,
   chatMode = "ask",
+  currentUserId,
+  learningMode,
+  docType,
 }: MessageProps) {
   const [feedback, setFeedback] = useState<"helpful" | "not-helpful" | null>(
     null
@@ -109,6 +120,9 @@ export function Message({
   const [feedbackText, setFeedbackText] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [nextButtonClicked, setNextButtonClicked] = useState(false);
+
+  // ✅ NEW: prevent double submit
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
 
   const isUser = message.role === "user";
   const isWelcomeMessage =
@@ -149,17 +163,52 @@ export function Message({
     );
   };
 
-  const handleFeedbackSubmit = () => {
-    const feedbackData = {
-      type: feedbackType,
-      tags: selectedTags,
-      text: feedbackText,
-      messageId: message.id || message.content.substring(0, 50),
-    };
+  // ✅ UPDATED: actually send to backend
+  const handleFeedbackSubmit = async () => {
+    if (!feedbackType) return;
 
-    console.log("Feedback submitted:", feedbackData);
-    toast.success("感谢您的反馈！");
-    handleFeedbackClose();
+    if (!currentUserId || !currentUserId.trim()) {
+      toast.error("Missing user_id; cannot submit feedback.");
+      return;
+    }
+
+    const rating = feedbackType === "helpful" ? "helpful" : "not_helpful";
+
+    // run_id is stored on assistant message (you need to attach it in ChatArea when receiving /api/chat)
+    const run_id = (message as any)?.run_id ?? null;
+
+    // refs: your message.references appears to be string[] currently
+    const refs = (message.references as any) ?? [];
+
+    try {
+      setSubmittingFeedback(true);
+
+      await apiFeedback({
+        user_id: currentUserId,
+        rating,
+        run_id,
+
+        assistant_message_id: message.id,
+        assistant_text: message.content || "",
+        user_text: "",
+
+        comment: (feedbackText || "").trim(),
+        tags: selectedTags,
+        refs,
+
+        learning_mode: learningMode,
+        doc_type: docType,
+        timestamp_ms: Date.now(),
+      });
+
+      toast.success("Feedback submitted. Thank you!");
+      handleFeedbackClose();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Feedback submit failed");
+      // keep dialog open so user can retry
+    } finally {
+      setSubmittingFeedback(false);
+    }
   };
 
   const normalizedMarkdown = useMemo(() => {
@@ -196,29 +245,18 @@ export function Message({
         className={markdownClass}
         components={{
           p: ({ children }) => (
-            <p className="my-2 whitespace-pre-wrap break-words">
-              {children}
-            </p>
+            <p className="my-2 whitespace-pre-wrap break-words">{children}</p>
           ),
-        
+
           /* ---------- Unordered list (· bullet) ---------- */
-          ul: ({ children }) => (
-            <ul className="my-3 pl-6 space-y-2">
-              {children}
-            </ul>
-          ),
-        
+          ul: ({ children }) => <ul className="my-3 pl-6 space-y-2">{children}</ul>,
+
           /* ---------- Ordered list (1. 2. 3.) ---------- */
-          /* ---------- Ordered list (1. 2. 3.) ---------- */
-          ol: ({ children }) => (
-            <ol className="my-3 space-y-4">
-              {children}
-            </ol>
-          ),
-          
+          ol: ({ children }) => <ol className="my-3 space-y-4">{children}</ol>,
+
           li: ({ children, node }) => {
             const parent = (node as any)?.parent?.tagName;
-          
+
             // —— ordered list: number aligned left, text indented
             if (parent === "ol") {
               return (
@@ -228,31 +266,21 @@ export function Message({
                     <span className="w-6 text-right pr-2 flex-shrink-0 font-medium">
                       {(node as any)?.index + 1}.
                     </span>
-          
+
                     {/* content column */}
-                    <div className="min-w-0">
-                      {children}
-                    </div>
+                    <div className="min-w-0">{children}</div>
                   </div>
                 </li>
               );
             }
-          
+
             /* fallback (unordered handled elsewhere) */
             return <li>{children}</li>;
           },
-        
-          strong: ({ children }) => (
-            <strong className="font-semibold">
-              {children}
-            </strong>
-          ),
-        
-          em: ({ children }) => (
-            <em className="italic">
-              {children}
-            </em>
-          ),
+
+          strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+
+          em: ({ children }) => <em className="italic">{children}</em>,
         }}
       >
         {normalizedMarkdown}
@@ -270,11 +298,7 @@ export function Message({
       {showSenderInfo && message.sender ? (
         <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden bg-white">
           {message.sender.isAI ? (
-            <img
-              src={clareAvatar}
-              alt="Clare"
-              className="w-full h-full object-cover"
-            />
+            <img src={clareAvatar} alt="Clare" className="w-full h-full object-cover" />
           ) : (
             <img
               src={
@@ -323,36 +347,27 @@ export function Message({
         </div>
 
         {/* Next Question Button for Quiz Mode */}
-        {!isUser &&
-          showNextButton &&
-          !nextButtonClicked &&
-          chatMode === "quiz" &&
-          onNextQuestion && (
-            <div className="mt-2">
-              <Button
-                onClick={() => {
-                  setNextButtonClicked(true);
-                  onNextQuestion();
-                }}
-                className="bg-primary hover:bg-primary/90"
-              >
-                Next Question
-              </Button>
-            </div>
-          )}
+        {!isUser && showNextButton && !nextButtonClicked && chatMode === "quiz" && onNextQuestion && (
+          <div className="mt-2">
+            <Button
+              onClick={() => {
+                setNextButtonClicked(true);
+                onNextQuestion();
+              }}
+              className="bg-primary hover:bg-primary/90"
+            >
+              Next Question
+            </Button>
+          </div>
+        )}
 
         {/* References */}
         {message.references && message.references.length > 0 && (
           <Collapsible open={referencesOpen} onOpenChange={setReferencesOpen}>
             <CollapsibleTrigger asChild>
               <Button variant="ghost" size="sm" className="gap-1 h-7 text-xs">
-                {referencesOpen ? (
-                  <ChevronUp className="h-3 w-3" />
-                ) : (
-                  <ChevronDown className="h-3 w-3" />
-                )}
-                {message.references.length}{" "}
-                {message.references.length === 1 ? "reference" : "references"}
+                {referencesOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                {message.references.length} {message.references.length === 1 ? "reference" : "references"}
               </Button>
             </CollapsibleTrigger>
             <CollapsibleContent className="space-y-1 mt-1">
@@ -372,9 +387,7 @@ export function Message({
               variant="ghost"
               size="icon"
               className={`h-7 w-7 rounded-md transition-all hover:bg-accent hover:scale-110 active:scale-95 ${
-                copied
-                  ? "bg-green-100 text-green-600 dark:bg-green-900/20 dark:text-green-400"
-                  : ""
+                copied ? "bg-green-100 text-green-600 dark:bg-green-900/20 dark:text-green-400" : ""
               }`}
               onClick={handleCopy}
               title="Copy"
@@ -419,15 +432,8 @@ export function Message({
         {!isUser && showFeedbackArea && feedbackType && (
           <div className="w-full mt-2 bg-gray-50 dark:bg-gray-800/50 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
             <div className="flex items-start justify-between mb-4">
-              <h4 className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                Tell us more:
-              </h4>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 w-6 p-0"
-                onClick={handleFeedbackClose}
-              >
+              <h4 className="text-sm font-medium text-gray-900 dark:text-gray-100">Tell us more:</h4>
+              <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={handleFeedbackClose}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
@@ -454,15 +460,15 @@ export function Message({
             />
 
             <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={handleFeedbackClose}>
+              <Button variant="outline" size="sm" onClick={handleFeedbackClose} disabled={submittingFeedback}>
                 Cancel
               </Button>
               <Button
                 size="sm"
                 onClick={handleFeedbackSubmit}
-                disabled={selectedTags.length === 0 && !feedbackText.trim()}
+                disabled={submittingFeedback || (selectedTags.length === 0 && !feedbackText.trim())}
               >
-                Submit
+                {submittingFeedback ? "Submitting..." : "Submit"}
               </Button>
             </div>
           </div>
