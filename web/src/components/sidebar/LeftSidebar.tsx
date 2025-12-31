@@ -364,19 +364,17 @@ export function LeftSidebar(props: Props) {
           <div className="text-[30px] leading-tight font-semibold">{courseName}</div>
 
           {/* ===== My Space: show My Space + Group No + Group Name (read-only, no members) ===== */}
+          {/* ===== My Space: show Group Name + Group No (read-only, no members) ===== */}
           {!isTeamSpace ? (
             <div className="space-y-2">
+              {/*  Black title: pick a name (use wsGroupName; fallback "My Group") */}
               <div className="text-[18px] font-semibold text-foreground truncate">
-                {wsSpaceName || "My Space"}
+                {wsGroupName || "My Group"}
               </div>
-
+          
+              {/*  Group number */}
               <div className="text-[18px] font-semibold text-foreground">
                 Group {toIntOrFallback(wsGroupNo, 1)}
-              </div>
-
-              {/* ✅ Added: Group Name under Group 1 */}
-              <div className="text-[16px] text-muted-foreground truncate">
-                {wsGroupName || "My Group"}
               </div>
             </div>
           ) : (
