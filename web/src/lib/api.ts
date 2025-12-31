@@ -35,7 +35,9 @@ async function parseJsonSafe(res: Response) {
 }
 
 function errMsg(data: any, fallback: string) {
-  return (data && (data.error || data.detail || data.message)) ? String(data.error || data.detail || data.message) : fallback;
+  return (data && (data.error || data.detail || data.message))
+    ? String(data.error || data.detail || data.message)
+    : fallback;
 }
 
 // --------------------
@@ -81,27 +83,33 @@ export type ApiChatResp = {
   session_status_md: string;
   refs: ApiChatRef[];
   latency_ms: number;
+
+  // ✅ NEW: optional tracing run id returned by backend
+  run_id?: string | null;
 };
 
 export async function apiChat(payload: ApiChatReq): Promise<ApiChatResp> {
   const base = getBaseUrl();
-  const res = await fetchWithTimeout(`${base}/api/chat`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      language_preference: "Auto",
-      doc_type: "Syllabus",
-      ...payload,
-    }),
-  }, 60000); // chat can be slow
+  const res = await fetchWithTimeout(
+    `${base}/api/chat`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        language_preference: "Auto",
+        doc_type: "Syllabus",
+        ...payload,
+      }),
+    },
+    60000 // chat can be slow
+  );
 
   const data = await parseJsonSafe(res);
   if (!res.ok) throw new Error(errMsg(data, `apiChat failed (${res.status})`));
 
-  // backend returns { reply, session_status_md, refs, latency_ms }
+  // backend returns { reply, session_status_md, refs, latency_ms, run_id? }
   return data as ApiChatResp;
 }
-
 
 // --------------------
 // /api/quiz/start
@@ -118,6 +126,9 @@ export type ApiQuizStartResp = {
   session_status_md: string;
   refs: ApiChatRef[];
   latency_ms: number;
+
+  // ✅ NEW: optional tracing run id returned by backend (if enabled)
+  run_id?: string | null;
 };
 
 export async function apiQuizStart(payload: ApiQuizStartReq): Promise<ApiQuizStartResp> {
@@ -141,9 +152,6 @@ export async function apiQuizStart(payload: ApiQuizStartReq): Promise<ApiQuizSta
   if (!res.ok) throw new Error(errMsg(data, `apiQuizStart failed (${res.status})`));
   return data as ApiQuizStartResp;
 }
-
-
-
 
 // --------------------
 // /api/upload
@@ -187,7 +195,11 @@ export async function apiExport(payload: { user_id: string; learning_mode: strin
 // --------------------
 // /api/summary
 // --------------------
-export async function apiSummary(payload: { user_id: string; learning_mode: string; language_preference?: string }): Promise<{ markdown: string }> {
+export async function apiSummary(payload: {
+  user_id: string;
+  learning_mode: string;
+  language_preference?: string;
+}): Promise<{ markdown: string }> {
   const base = getBaseUrl();
   const res = await fetchWithTimeout(`${base}/api/summary`, {
     method: "POST",
@@ -206,12 +218,19 @@ export async function apiSummary(payload: { user_id: string; learning_mode: stri
 export type ApiFeedbackReq = {
   user_id: string;
   rating: "helpful" | "not_helpful";
+
+  // ✅ NEW: run id so backend can attach feedback to tracing run
+  run_id?: string | null;
+
   assistant_message_id?: string;
   assistant_text: string;
   user_text?: string;
+
   comment?: string;
+
   tags?: string[];
   refs?: string[];
+
   learning_mode?: string;
   doc_type?: string;
   timestamp_ms?: number;
@@ -235,7 +254,10 @@ export async function apiFeedback(payload: ApiFeedbackReq): Promise<{ ok: boolea
 // --------------------
 export async function apiMemoryline(user_id: string): Promise<{ next_review_label: string; progress_pct: number }> {
   const base = getBaseUrl();
-  const res = await fetchWithTimeout(`${base}/api/memoryline?user_id=${encodeURIComponent(user_id)}`, { method: "GET" });
+  const res = await fetchWithTimeout(
+    `${base}/api/memoryline?user_id=${encodeURIComponent(user_id)}`,
+    { method: "GET" }
+  );
   const data = await parseJsonSafe(res);
   if (!res.ok) throw new Error(errMsg(data, `apiMemoryline failed (${res.status})`));
   return data as { next_review_label: string; progress_pct: number };
