@@ -379,12 +379,29 @@ export function ChatArea({
 
   const handleSubmit = (e: React.FormEvent | React.KeyboardEvent) => {
     e.preventDefault();
-    if (!input.trim() || !isLoggedIn) return;
-
+    if (!isLoggedIn) return;
+  
+    // 允许 “只发文件不发文字”
+    const hasText = !!input.trim();
+    const hasFiles = uploadedFiles.length > 0;
+  
+    if (!hasText && !hasFiles) return;
+  
     if (chatMode === "review") onReviewActivity?.("send_message");
-
+  
+    // 发送消息（App 侧应读取当前 uploadedFiles 并一起发给后端）
     onSendMessage(input);
+  
+    // 清空输入框
     setInput("");
+  
+    // 清空 pending（避免残留在输入区）
+    setPendingFiles([]);
+  
+    // 关键：清空已上传文件（倒序删，避免 index 移动）
+    for (let i = uploadedFiles.length - 1; i >= 0; i--) {
+      onRemoveFile(i);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -1346,7 +1363,12 @@ export function ChatArea({
               />
 
               <div className="absolute bottom-2 right-2 flex gap-1">
-                <Button type="submit" size="icon" disabled={!input.trim() || !isLoggedIn} className="h-8 w-8 rounded-full">
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={(!input.trim() && uploadedFiles.length === 0) || !isLoggedIn}
+                  className="h-8 w-8 rounded-full"
+                >
                   <Send className="h-4 w-4" />
                 </Button>
               </div>
