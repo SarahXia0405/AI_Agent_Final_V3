@@ -23,6 +23,9 @@ from api.clare_core import (
     summarize_conversation,
 )
 
+# ✅ NEW: course directory + workspace schema routes
+from api.routes_directory import router as directory_router
+
 # ✅ LangSmith (optional)
 try:
     from langsmith import Client
@@ -77,6 +80,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# ✅ NEW: include directory/workspace APIs BEFORE SPA fallback
+app.include_router(directory_router)
 
 # ----------------------------
 # Static hosting (Vite build)
@@ -642,6 +648,7 @@ async def upload(
     if doc_type == "Syllabus":
         class _F:
             pass
+
         fo = _F()
         fo.name = tmp_path
         try:
