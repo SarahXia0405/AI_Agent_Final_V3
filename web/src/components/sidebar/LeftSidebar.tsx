@@ -32,6 +32,7 @@ import type {
 import type { CourseDirectoryItem } from "../../lib/courseDirectory";
 
 import clareAvatar from "../../assets/dfe44dab3ad8cd93953eac4a3e68bd1a5f999653.png";
+const Divider = () => <div className="w-full h-px bg-[#ECECF1] flex-shrink-0" />;
 
 type Props = {
   learningMode: LearningMode;
@@ -314,7 +315,7 @@ export function LeftSidebar(props: Props) {
         </div>
 
         {/* 1) Welcome ↔ Course divider */}
-        <Separator className="bg-[#ECECF1]" />
+        <Divider />
 
         {/* Course + Group */}
         <div className="px-4 pt-10 pb-10 space-y-4">
@@ -480,7 +481,8 @@ export function LeftSidebar(props: Props) {
         </div>
 
         {/* 2) Group ↔ Saved Chat divider */}
-        <Separator className="bg-[#ECECF1]" />
+        <Divider />
+
       </div>
 
       {/* ================= MIDDLE (only scroll) ================= */}
@@ -499,7 +501,7 @@ export function LeftSidebar(props: Props) {
       {/* ================= BOTTOM (fixed, non-scroll) ================= */}
       <div className="flex-shrink-0">
         {/* 3) Saved Chat ↔ Instructor divider */}
-        <Separator className="bg-[#ECECF1]" />
+        <Divider />
 
         <div className="px-4 py-4 space-y-2 text-[16px]">
           <div className="text-muted-foreground">
