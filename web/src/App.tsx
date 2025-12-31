@@ -908,15 +908,37 @@ function App() {
   };
 
   // =========================
-  // ✅ File Upload (FIXED)
+  //  File Upload (FIXED)
   // =========================
   // 1) Upload: accept File[] OR FileList OR null
   const handleFileUpload = (input: File[] | FileList | null | undefined) => {
+    if (!user) return;
+  
     const files = Array.isArray(input) ? input : input ? Array.from(input) : [];
     if (!files.length) return;
   
+    // 1) UI 先加进去（默认 other）
     const newFiles: UploadedFile[] = files.map((file) => ({ file, type: "other" as FileType }));
     setUploadedFiles((prev) => [...prev, ...newFiles]);
+  
+    // 2)  立刻上传到后端（不要等 handleFileTypeChange）
+    files.forEach(async (file) => {
+      const fp = `${file.name}::${file.size}::${file.lastModified}`;
+      if (uploadedFingerprintsRef.current.has(fp)) return;
+      uploadedFingerprintsRef.current.add(fp);
+  
+      try {
+        await apiUpload({
+          user_id: user.email,
+          doc_type: DOC_TYPE_MAP.other, // 默认 Other Course Document
+          file,
+        });
+        toast.success(`Uploaded: ${file.name}`);
+      } catch (e: any) {
+        toast.error(e?.message || `Upload failed: ${file.name}`);
+        uploadedFingerprintsRef.current.delete(fp); // 失败允许重试
+      }
+    });
   };
   
   // 2) Remove: accept index OR File OR UploadedFile (use any to avoid prop signature mismatch crash)
