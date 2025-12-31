@@ -3,8 +3,7 @@ import pdfIcon from "../assets/file-icons/pdf.png";
 import pptIcon from "../assets/file-icons/ppt.png";
 import otherIcon from "../assets/file-icons/other_format.png";
 
-import React, { useRef, useLayoutEffect } from "react";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "./ui/button";
 import { Textarea } from "./ui/textarea";
@@ -133,19 +132,6 @@ interface PendingFile {
   file: File;
   type: FileType;
 }
-
-function getExt(name: string) {
-  const i = name.lastIndexOf(".");
-  return i >= 0 ? name.slice(i + 1).toLowerCase() : "";
-}
-
-function pickAttachmentThumb(file: { name: string; type?: string; url?: string; previewUrl?: string }) {
-  // 1) 图片：保持图片缩略图（优先 previewUrl，其次 url）
-  const ext = getExt(file.name);
-  const isImageByExt = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"].includes(ext);
-  if (isImageByExt) {
-    return file.previewUrl || file.url || ""; // 为空就让外层走 fallback
-  }
 
   // 2) PDF
   if (ext === "pdf") return pdfIcon;
@@ -657,13 +643,13 @@ export function ChatArea({
 
   const fileKey = (f: File) => `${f.name}::${f.size}::${f.lastModified}`;
 
-  // ✅ useObjectUrlCache: for image thumbnails (uploaded + pending)
-  const allThumbFiles = React.useMemo(() => {
+  // useObjectUrlCache: for image thumbnails (uploaded + pending)
+  const allThumbFiles = useMemo(() => {
     return [...uploadedFiles.map((u) => u.file), ...pendingFiles.map((p) => p.file)];
   }, [uploadedFiles, pendingFiles]);
-  const { getOrCreate } = useObjectUrlCache(allThumbFiles);
 
-  // ✅ NEW: a compact "chip" UI (the one with left X)
+
+  // NEW: a compact "chip" UI (the one with left X)
   const FileChip = ({
     file,
     index,
@@ -1003,10 +989,8 @@ export function ChatArea({
                 const isImage = [".jpg", ".jpeg", ".png", ".gif", ".webp"].some((e) =>
                   nameLower.endsWith(e)
                 );
-                
-                const isPdf = nameLower.endsWith(".pdf");
-                const isPpt = nameLower.endsWith(".ppt") || nameLower.endsWith(".pptx");
-                
+                const isPdf = ext.endsWith(".pdf");
+                const isPpt = ext.endsWith(".ppt") || ext.endsWith(".pptx");                
                 const thumbUrl = isImage ? getOrCreate(uf.file) : null;
                 
                 // 非图片：选择对应 icon
