@@ -1424,7 +1424,6 @@ function App() {
                 showReviewBanner={showReviewBanner}
                 onReviewActivity={handleReviewActivity}
                 currentUserId={user?.user_id}
-              
                 docType={"Syllabus"} 
               />
             </div>
