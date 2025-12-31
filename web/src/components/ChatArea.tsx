@@ -86,6 +86,7 @@ interface ChatAreaProps {
   uploadedFiles: UploadedFile[];
   onFileUpload: (files: File[]) => void;
   onRemoveFile: (index: number) => void;
+  onProfileBioUpdate?: (bio: string) => void; // ✅ NEW
 
   onFileTypeChange: (index: number, type: FileType) => void;
   memoryProgress: number;
@@ -262,6 +263,7 @@ export function ChatArea({
   availableCourses = [],
   showReviewBanner = false,
   onReviewActivity,
+  onProfileBioUpdate,
   currentUserId,
   docType,
 }: ChatAreaProps) {
@@ -510,6 +512,8 @@ export function ChatArea({
           const j = await r.json();
 
           setGeneratedBio(j?.bio || "");
+          onProfileBioUpdate?.(j?.bio || ""); // ✅ NEW: sync into user profile
+
           setInitStatus("done");
           setInitNeedOffer(false);
 
