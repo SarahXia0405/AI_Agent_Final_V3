@@ -32,10 +32,11 @@ import type {
 import type { CourseDirectoryItem } from "../../lib/courseDirectory";
 
 import clareAvatar from "../../assets/dfe44dab3ad8cd93953eac4a3e68bd1a5f999653.png";
-const Divider = () => (
-  <div className="w-full h-[2px] bg-gray-200 flex-shrink-0" />
-);
 
+// ✅ Theme-compatible divider (light/dark) + guaranteed visibility
+const Divider = () => (
+  <div className="w-full border-t border-border/70 dark:border-border my-2 flex-shrink-0" />
+);
 
 type Props = {
   learningMode: LearningMode;
@@ -76,7 +77,10 @@ type Props = {
   availableCourses: CourseDirectoryItem[];
 
   // optional if you already wired backend
-  onRenameGroupName?: (workspaceId: string, newName: string) => Promise<void> | void;
+  onRenameGroupName?: (
+    workspaceId: string,
+    newName: string
+  ) => Promise<void> | void;
   onRenameGroupNo?: (workspaceId: string, newNo: number) => Promise<void> | void;
 };
 
@@ -139,33 +143,31 @@ export function LeftSidebar(props: Props) {
     [workspaces, currentWorkspaceId]
   );
 
-
   const isMyWorkspace = useMemo(() => {
     const ws: any = currentWorkspace as any;
-  
+
     // 常见 personal 标记（你后端 schema 之后可以对齐其中一个）
     if (ws?.isPersonal === true) return true;
     if (String(ws?.spaceType || "").toLowerCase().includes("my")) return true;
     if (String(ws?.type || "").toLowerCase().includes("my")) return true;
     if (String(ws?.kind || "").toLowerCase().includes("my")) return true;
-  
+
     // 兜底：workspace id/name 里含 my/personal
     const id = String(ws?.id || "").toLowerCase();
     const name = String(ws?.name || "").toLowerCase();
     if (id.includes("my") || id.includes("personal")) return true;
     if (name.includes("my space") || name.includes("personal")) return true;
-  
+
     return false;
   }, [currentWorkspace]);
-  
+
   const isTeamSpace = useMemo(() => {
     // 如果 workspace 明确是 My Space，则强制 false
     if (isMyWorkspace) return false;
-  
+
     const st = String(spaceType || "").toLowerCase();
     return st === "group" || st === "team";
   }, [spaceType, isMyWorkspace]);
-
 
   // --------- CourseInfo resolution ---------
   const courseInfo = useMemo((): CourseDirectoryItem | null => {
@@ -186,12 +188,14 @@ export function LeftSidebar(props: Props) {
 
     const wsId = norm(wsCourse?.id);
     if (wsId) {
-      return (list.find((c: any) => norm(c.id) === wsId) ?? (wsCourse as any)) as any;
+      return (list.find((c: any) => norm(c.id) === wsId) ??
+        (wsCourse as any)) as any;
     }
 
     const wsName = norm(wsCourse?.name);
     if (wsName) {
-      return (list.find((c: any) => norm(c.name) === wsName) ?? (wsCourse as any)) as any;
+      return (list.find((c: any) => norm(c.name) === wsName) ??
+        (wsCourse as any)) as any;
     }
 
     return null;
@@ -219,6 +223,12 @@ export function LeftSidebar(props: Props) {
     return pickAny(ws, ["groupName", "name", "title"]) || "My Group";
   }, [currentWorkspace]);
 
+  // ✅ My Space label displayed in the My Space view only
+  const wsSpaceName = useMemo(() => {
+    const ws: any = currentWorkspace as any;
+    return pickAny(ws, ["spaceName", "spaceTitle", "workspaceName"]) || "My Space";
+  }, [currentWorkspace]);
+
   const memberCount = (groupMembers || []).length;
 
   // localStorage keys (only used in Team space editing)
@@ -239,7 +249,9 @@ export function LeftSidebar(props: Props) {
   // group no (Team space editable)
   const [groupNo, setGroupNo] = useState<number>(toIntOrFallback(wsGroupNo, 1));
   const [editingGroupNo, setEditingGroupNo] = useState(false);
-  const [draftGroupNo, setDraftGroupNo] = useState<string>(String(toIntOrFallback(wsGroupNo, 1)));
+  const [draftGroupNo, setDraftGroupNo] = useState<string>(
+    String(toIntOrFallback(wsGroupNo, 1))
+  );
 
   // Invite dialog state
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -258,14 +270,18 @@ export function LeftSidebar(props: Props) {
   // hydrate persisted editable values (only meaningful in Team space)
   useEffect(() => {
     const storedName =
-      typeof window !== "undefined" ? window.localStorage.getItem(groupNameStorageKey) : null;
+      typeof window !== "undefined"
+        ? window.localStorage.getItem(groupNameStorageKey)
+        : null;
     const name = storedName && storedName.trim() ? storedName : wsGroupName;
     setGroupName(name);
     setDraftGroupName(name);
     setEditingGroupName(false);
 
     const storedNo =
-      typeof window !== "undefined" ? window.localStorage.getItem(groupNoStorageKey) : null;
+      typeof window !== "undefined"
+        ? window.localStorage.getItem(groupNoStorageKey)
+        : null;
     const no =
       storedNo && storedNo.trim()
         ? toIntOrFallback(storedNo, toIntOrFallback(wsGroupNo, 1))
@@ -329,7 +345,8 @@ export function LeftSidebar(props: Props) {
   const displayName = useMemo(() => getUserName(user), [user]);
 
   return (
-    <div className="h-full w-full flex flex-col min-h-0 bg-white">
+    // ✅ Theme-safe background/text (fixes dark mode invisibility)
+    <div className="h-full w-full flex flex-col min-h-0 bg-background text-foreground">
       {/* ================= TOP (non-scroll) ================= */}
       <div className="flex-shrink-0">
         {/* Welcome */}
@@ -346,19 +363,25 @@ export function LeftSidebar(props: Props) {
         <div className="px-4 pt-10 pb-10 space-y-4">
           <div className="text-[30px] leading-tight font-semibold">{courseName}</div>
 
-          {/* ===== My Space: show Group Name + Group Number (read-only) ===== */}
+          {/* ===== My Space: show My Space + Group No + Group Name (read-only, no members) ===== */}
           {!isTeamSpace ? (
             <div className="space-y-2">
               <div className="text-[18px] font-semibold text-foreground truncate">
-                {wsGroupName || "My Group"}
+                {wsSpaceName || "My Space"}
               </div>
-              <div className="text-[16px] text-foreground font-medium">
+
+              <div className="text-[18px] font-semibold text-foreground">
                 Group {toIntOrFallback(wsGroupNo, 1)}
+              </div>
+
+              {/* ✅ Added: Group Name under Group 1 */}
+              <div className="text-[16px] text-muted-foreground truncate">
+                {wsGroupName || "My Group"}
               </div>
             </div>
           ) : (
             /* ===== Team/Group: current style unchanged ===== */
-            <div className="rounded-2xl border bg-white overflow-hidden">
+            <div className="rounded-2xl border bg-background overflow-hidden">
               <div className="px-4 pt-4 pb-3 space-y-3">
                 {/* Line 1: group name editable */}
                 {!editingGroupName ? (
@@ -387,10 +410,20 @@ export function LeftSidebar(props: Props) {
                       className="h-8 w-[220px]"
                       autoFocus
                     />
-                    <Button size="icon" variant="ghost" className="h-8 w-8" onClick={saveGroupName}>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8"
+                      onClick={saveGroupName}
+                    >
                       <Check className="w-4 h-4" />
                     </Button>
-                    <Button size="icon" variant="ghost" className="h-8 w-8" onClick={cancelGroupName}>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8"
+                      onClick={cancelGroupName}
+                    >
                       <X className="w-4 h-4" />
                     </Button>
                   </div>
@@ -419,7 +452,9 @@ export function LeftSidebar(props: Props) {
                       </div>
                     ) : (
                       <div className="flex items-center gap-2">
-                        <div className="text-[16px] text-foreground font-medium">Group</div>
+                        <div className="text-[16px] text-foreground font-medium">
+                          Group
+                        </div>
                         <Input
                           value={draftGroupNo}
                           onChange={(e) => setDraftGroupNo(e.target.value)}
@@ -430,11 +465,23 @@ export function LeftSidebar(props: Props) {
                           className="h-8 w-[80px]"
                           autoFocus
                         />
-                        <div className="text-[16px] text-foreground font-medium">({memberCount})</div>
-                        <Button size="icon" variant="ghost" className="h-8 w-8" onClick={saveGroupNo}>
+                        <div className="text-[16px] text-foreground font-medium">
+                          ({memberCount})
+                        </div>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8"
+                          onClick={saveGroupNo}
+                        >
                           <Check className="w-4 h-4" />
                         </Button>
-                        <Button size="icon" variant="ghost" className="h-8 w-8" onClick={cancelGroupNo}>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8"
+                          onClick={cancelGroupNo}
+                        >
                           <X className="w-4 h-4" />
                         </Button>
                       </div>
@@ -474,11 +521,15 @@ export function LeftSidebar(props: Props) {
                     >
                       <div
                         className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                          isAI ? "overflow-hidden bg-white" : "bg-muted"
+                          isAI ? "overflow-hidden bg-background" : "bg-muted"
                         }`}
                       >
                         {isAI ? (
-                          <img src={clareAvatar} alt="Clare" className="w-full h-full object-cover" />
+                          <img
+                            src={clareAvatar}
+                            alt="Clare"
+                            className="w-full h-full object-cover"
+                          />
                         ) : (
                           <span className="text-sm">{initials}</span>
                         )}
@@ -486,17 +537,24 @@ export function LeftSidebar(props: Props) {
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
-                          <p className="text-sm truncate text-foreground">{name}</p>
+                          <p className="text-sm truncate text-foreground">
+                            {name}
+                          </p>
                           {isAI && (
                             <Badge variant="secondary" className="text-xs">
                               AI
                             </Badge>
                           )}
                         </div>
-                        <p className="text-xs text-muted-foreground truncate">{email}</p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {email}
+                        </p>
                       </div>
 
-                      <div className="w-2 h-2 rounded-full bg-green-500 flex-shrink-0" title="Online" />
+                      <div
+                        className="w-2 h-2 rounded-full bg-green-500 flex-shrink-0"
+                        title="Online"
+                      />
                     </div>
                   );
                 })}
@@ -507,7 +565,6 @@ export function LeftSidebar(props: Props) {
 
         {/* 2) Group ↔ Saved Chat divider */}
         <Divider />
-
       </div>
 
       {/* ================= MIDDLE (only scroll) ================= */}
@@ -573,10 +630,15 @@ export function LeftSidebar(props: Props) {
 
       {/* Invite Dialog (Team space only; harmless if opened elsewhere but button only exists there) */}
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-        <DialogContent className="w-[600px] max-w-[600px] sm:max-w-[600px]" style={{ maxWidth: 600 }}>
+        <DialogContent
+          className="w-[600px] max-w-[600px] sm:max-w-[600px]"
+          style={{ maxWidth: 600 }}
+        >
           <DialogHeader>
             <DialogTitle>Invite member</DialogTitle>
-            <DialogDescription>Send a quick email invite with the team details.</DialogDescription>
+            <DialogDescription>
+              Send a quick email invite with the team details.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <Input
@@ -590,7 +652,9 @@ export function LeftSidebar(props: Props) {
             </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setInviteOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setInviteOpen(false)}>
+              Cancel
+            </Button>
             <Button onClick={handleSendInvite}>Send invite</Button>
           </DialogFooter>
         </DialogContent>
