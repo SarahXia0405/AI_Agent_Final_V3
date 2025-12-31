@@ -121,8 +121,6 @@ interface ChatAreaProps {
   showReviewBanner?: boolean;
 
   onReviewActivity?: (event: ReviewEventType) => void;
-
-  // ✅ NEW: pass through for feedback submission
   currentUserId?: string; // backend user_id
   docType?: string;       // backend doc_type (optional)
 }
@@ -165,8 +163,6 @@ export function ChatArea({
   availableCourses = [],
   showReviewBanner = false,
   onReviewActivity,
-
-  // ✅ NEW
   currentUserId,
   docType,
 }: ChatAreaProps) {
@@ -871,8 +867,6 @@ export function ChatArea({
                   showNextButton={message.showNextButton && !isAppTyping}
                   onNextQuestion={onNextQuestion}
                   chatMode={chatMode}
-
-                  // ✅ NEW: required for feedback submission
                   currentUserId={currentUserId}
                   learningMode={learningMode}
                   docType={docType}
