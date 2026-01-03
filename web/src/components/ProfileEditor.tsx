@@ -286,3 +286,4 @@ export function ProfileEditor({ user, onSave, onClose }: ProfileEditorProps) {
     </Dialog>
   );
 }
+
