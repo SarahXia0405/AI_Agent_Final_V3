@@ -1,19 +1,13 @@
-import React, { useState, useRef } from 'react';
-import { Button } from './ui/button';
-import { Input } from './ui/input';
-import { Label } from './ui/label';
-import { Textarea } from './ui/textarea';
-import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
-import type { User as UserType } from '../App';
-import { toast } from 'sonner';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './ui/select';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import React, { useState, useRef } from "react";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { Label } from "./ui/label";
+import { Textarea } from "./ui/textarea";
+import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
+import type { User as UserType } from "../App";
+import { toast } from "sonner";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 interface OnboardingProps {
   user: UserType;
@@ -25,68 +19,86 @@ const TOTAL_STEPS = 5;
 
 export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
   const [currentStep, setCurrentStep] = useState(1);
-  const [name, setName] = useState(user.name);
-  const [email, setEmail] = useState(user.email);
-  const [studentId, setStudentId] = useState('');
-  const [department, setDepartment] = useState('');
-  const [year, setYear] = useState('');
-  const [major, setMajor] = useState('');
-  const [bio, setBio] = useState('');
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+
+  // Basic
+  const [name, setName] = useState(user.name ?? "");
+  const [email, setEmail] = useState(user.email ?? "");
+
+  // Academic
+  const [studentId, setStudentId] = useState(user.studentId ?? "");
+  const [department, setDepartment] = useState(user.department ?? "");
+  const [yearLevel, setYearLevel] = useState(user.yearLevel ?? "");
+  const [major, setMajor] = useState(user.major ?? "");
+
+  // Bio
+  const [bio, setBio] = useState(user.bio ?? "");
+
+  // Preferences
+  const [learningStyle, setLearningStyle] = useState(user.learningStyle ?? "visual");
+  const [learningPace, setLearningPace] = useState(user.learningPace ?? "moderate");
+
+  // Avatar
+  const [photoPreview, setPhotoPreview] = useState<string | null>(user.avatarUrl ?? null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      // Validate file type
-      if (!file.type.startsWith('image/')) {
-        toast.error('Please select an image file');
-        return;
-      }
-      // Validate file size (2MB)
-      if (file.size > 2 * 1024 * 1024) {
-        toast.error('File size must be less than 2MB');
-        return;
-      }
-      // Create preview
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setPhotoPreview(e.target?.result as string);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file");
+      return;
     }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("File size must be less than 2MB");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setPhotoPreview(ev.target?.result as string);
+    };
+    reader.readAsDataURL(file);
   };
 
-  const handleChangePhotoClick = () => {
-    fileInputRef.current?.click();
-  };
+  const handleChangePhotoClick = () => fileInputRef.current?.click();
 
   const handleNext = () => {
-    if (currentStep < TOTAL_STEPS) {
-      setCurrentStep(currentStep + 1);
-    } else {
-      handleComplete();
-    }
+    if (currentStep < TOTAL_STEPS) setCurrentStep((s) => s + 1);
+    else handleComplete();
   };
 
   const handlePrevious = () => {
-    if (currentStep > 1) {
-      setCurrentStep(currentStep - 1);
-    }
+    if (currentStep > 1) setCurrentStep((s) => s - 1);
   };
 
   const handleSkip = () => {
-    // Skip all remaining steps and complete onboarding
     onSkip();
   };
 
   const handleComplete = () => {
-    if (name.trim() && email.trim()) {
-      onComplete({ name: name.trim(), email: email.trim() });
-      toast.success('Profile setup completed!');
-    } else {
-      toast.error('Please fill in all required fields');
+    if (!name.trim() || !email.trim()) {
+      toast.error("Please fill in all required fields");
+      return;
     }
+
+    const next: UserType = {
+      ...user,
+      name: name.trim(),
+      email: email.trim(),
+      studentId: studentId.trim() || undefined,
+      department: department.trim() || undefined,
+      yearLevel: yearLevel || undefined,
+      major: major.trim() || undefined,
+      bio: (bio ?? "").slice(0, 200) || undefined,
+      learningStyle: learningStyle || undefined,
+      learningPace: learningPace || undefined,
+      avatarUrl: photoPreview || undefined,
+      onboardingCompleted: true,
+    };
+
+    onComplete(next);
+    toast.success("Profile setup completed!");
   };
 
   const renderStepContent = () => {
@@ -95,9 +107,8 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
         return (
           <div className="space-y-4">
             <h3 className="text-lg font-medium">Basic Information</h3>
-            <p className="text-sm text-muted-foreground">
-              Let's start with your basic information
-            </p>
+            <p className="text-sm text-muted-foreground">Let's start with your basic information</p>
+
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="onboarding-name">Full Name *</Label>
@@ -108,6 +119,7 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
                   placeholder="Enter your full name"
                 />
               </div>
+
               <div className="space-y-2">
                 <Label htmlFor="onboarding-email">Email *</Label>
                 <Input
@@ -121,13 +133,13 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
             </div>
           </div>
         );
+
       case 2:
         return (
           <div className="space-y-4">
             <h3 className="text-lg font-medium">Academic Background</h3>
-            <p className="text-sm text-muted-foreground">
-              Tell us about your academic information
-            </p>
+            <p className="text-sm text-muted-foreground">Tell us about your academic information</p>
+
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="onboarding-student-id">Student ID</Label>
@@ -138,6 +150,7 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
                   placeholder="Enter your student ID"
                 />
               </div>
+
               <div className="space-y-2">
                 <Label htmlFor="onboarding-department">Department</Label>
                 <Input
@@ -147,10 +160,11 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
                   placeholder="Enter your department"
                 />
               </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="onboarding-year">Year Level</Label>
-                  <Select value={year} onValueChange={setYear}>
+                  <Select value={yearLevel} onValueChange={setYearLevel}>
                     <SelectTrigger id="onboarding-year">
                       <SelectValue placeholder="Select year level" />
                     </SelectTrigger>
@@ -163,6 +177,7 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
                     </SelectContent>
                   </Select>
                 </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="onboarding-major">Major</Label>
                   <Input
@@ -176,13 +191,13 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
             </div>
           </div>
         );
+
       case 3:
         return (
           <div className="space-y-4">
             <h3 className="text-lg font-medium">About You</h3>
-            <p className="text-sm text-muted-foreground">
-              Share a brief introduction about yourself
-            </p>
+            <p className="text-sm text-muted-foreground">Share a brief introduction about yourself</p>
+
             <div className="space-y-2">
               <Label htmlFor="onboarding-bio">Bio</Label>
               <Textarea
@@ -191,24 +206,23 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
                 onChange={(e) => setBio(e.target.value)}
                 placeholder="Tell us about yourself..."
                 className="min-h-[120px] resize-none"
+                maxLength={200}
               />
-              <p className="text-xs text-muted-foreground">
-                Brief description for your profile. Max 200 characters.
-              </p>
+              <p className="text-xs text-muted-foreground">Brief description for your profile. Max 200 characters.</p>
             </div>
           </div>
         );
+
       case 4:
         return (
           <div className="space-y-4">
             <h3 className="text-lg font-medium">Learning Preferences</h3>
-            <p className="text-sm text-muted-foreground">
-              Help us personalize your learning experience
-            </p>
+            <p className="text-sm text-muted-foreground">Help us personalize your learning experience</p>
+
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="onboarding-learning-style">Preferred Learning Style</Label>
-                <Select defaultValue="visual">
+                <Select value={learningStyle} onValueChange={setLearningStyle}>
                   <SelectTrigger id="onboarding-learning-style">
                     <SelectValue />
                   </SelectTrigger>
@@ -220,9 +234,10 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
                   </SelectContent>
                 </Select>
               </div>
+
               <div className="space-y-2">
                 <Label htmlFor="onboarding-pace">Learning Pace</Label>
-                <Select defaultValue="moderate">
+                <Select value={learningPace} onValueChange={setLearningPace}>
                   <SelectTrigger id="onboarding-pace">
                     <SelectValue />
                   </SelectTrigger>
@@ -236,21 +251,22 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
             </div>
           </div>
         );
+
       case 5:
         return (
           <div className="space-y-4">
             <h3 className="text-lg font-medium">Profile Picture</h3>
-            <p className="text-sm text-muted-foreground">
-              Upload a photo to personalize your profile (optional)
-            </p>
+            <p className="text-sm text-muted-foreground">Upload a photo to personalize your profile (optional)</p>
+
             <div className="flex items-center gap-4">
               <div className="w-24 h-24 rounded-full bg-gradient-to-br from-red-500 to-orange-500 flex items-center justify-center text-white text-3xl overflow-hidden">
                 {photoPreview ? (
                   <img src={photoPreview} alt="Profile" className="w-full h-full object-cover" />
                 ) : (
-                  name.charAt(0).toUpperCase()
+                  (name?.charAt(0) || "U").toUpperCase()
                 )}
               </div>
+
               <div>
                 <input
                   ref={fileInputRef}
@@ -259,20 +275,15 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
                   onChange={handlePhotoSelect}
                   className="hidden"
                 />
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  onClick={handleChangePhotoClick}
-                >
+                <Button variant="outline" size="sm" onClick={handleChangePhotoClick}>
                   Change Photo
                 </Button>
-                <p className="text-xs text-muted-foreground mt-1">
-                  JPG, PNG or GIF. Max size 2MB
-                </p>
+                <p className="text-xs text-muted-foreground mt-1">JPG, PNG or GIF. Max size 2MB</p>
               </div>
             </div>
           </div>
         );
+
       default:
         return null;
     }
@@ -280,18 +291,11 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onSkip(); }}>
-      <DialogContent 
+      <DialogContent
         className="sm:max-w-lg p-0 gap-0 max-h-[90vh] overflow-hidden"
         style={{ zIndex: 1001 }}
         overlayClassName="!inset-0 !z-[99]"
-        overlayStyle={{ 
-          top: 0, 
-          left: 0, 
-          right: 0, 
-          bottom: 0, 
-          zIndex: 99,
-          position: 'fixed'
-        }}
+        overlayStyle={{ top: 0, left: 0, right: 0, bottom: 0, zIndex: 99, position: "fixed" }}
       >
         <div className="flex flex-col max-h-[90vh]">
           {/* Header */}
@@ -302,25 +306,20 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
                 Step {currentStep} of {TOTAL_STEPS}
               </p>
             </div>
-            {/* Progress indicator */}
+
+            {/* Progress */}
             <div className="flex gap-1">
               {Array.from({ length: TOTAL_STEPS }).map((_, index) => (
                 <div
                   key={index}
-                  className={`h-2 w-2 rounded-full transition-colors ${
-                    index + 1 <= currentStep
-                      ? 'bg-primary'
-                      : 'bg-muted'
-                  }`}
+                  className={`h-2 w-2 rounded-full transition-colors ${index + 1 <= currentStep ? "bg-primary" : "bg-muted"}`}
                 />
               ))}
             </div>
           </div>
 
           {/* Content */}
-          <div className="p-6 overflow-y-auto flex-1">
-            {renderStepContent()}
-          </div>
+          <div className="p-6 overflow-y-auto flex-1">{renderStepContent()}</div>
 
           {/* Footer */}
           <div className="border-t border-border p-4 flex justify-between gap-2 flex-shrink-0">
@@ -332,12 +331,13 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
                 </Button>
               )}
             </div>
+
             <div className="flex gap-2">
               <Button variant="outline" onClick={handleSkip}>
                 Skip all
               </Button>
               <Button onClick={handleNext}>
-                {currentStep === TOTAL_STEPS ? 'Complete' : 'Next Step'}
+                {currentStep === TOTAL_STEPS ? "Complete" : "Next Step"}
                 {currentStep < TOTAL_STEPS && <ChevronRight className="h-4 w-4 ml-1" />}
               </Button>
             </div>
@@ -347,4 +347,3 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
     </Dialog>
   );
 }
-
