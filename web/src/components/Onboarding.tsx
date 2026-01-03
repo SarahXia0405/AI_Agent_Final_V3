@@ -1,8 +1,7 @@
-import React, { useState, useRef } from "react";
+import React, { useRef, useState } from "react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
-import { Textarea } from "./ui/textarea";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import type { User as UserType } from "../App";
 import { toast } from "sonner";
@@ -15,29 +14,27 @@ interface OnboardingProps {
   onSkip: () => void;
 }
 
-const TOTAL_STEPS = 5;
+// ✅ Bio step removed. Total steps: 4
+const TOTAL_STEPS = 4;
 
 export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
   const [currentStep, setCurrentStep] = useState(1);
 
-  // Basic
+  // Step 1: Basic
   const [name, setName] = useState(user.name ?? "");
   const [email, setEmail] = useState(user.email ?? "");
 
-  // Academic
+  // Step 2: Academic
   const [studentId, setStudentId] = useState(user.studentId ?? "");
   const [department, setDepartment] = useState(user.department ?? "");
   const [yearLevel, setYearLevel] = useState(user.yearLevel ?? "");
   const [major, setMajor] = useState(user.major ?? "");
 
-  // Bio
-  const [bio, setBio] = useState(user.bio ?? "");
-
-  // Preferences
+  // Step 3: Preferences (controlled, not defaultValue-only)
   const [learningStyle, setLearningStyle] = useState(user.learningStyle ?? "visual");
   const [learningPace, setLearningPace] = useState(user.learningPace ?? "moderate");
 
-  // Avatar
+  // Step 4: Photo
   const [photoPreview, setPhotoPreview] = useState<string | null>(user.avatarUrl ?? null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -55,9 +52,7 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
     }
 
     const reader = new FileReader();
-    reader.onload = (ev) => {
-      setPhotoPreview(ev.target?.result as string);
-    };
+    reader.onload = (ev) => setPhotoPreview(ev.target?.result as string);
     reader.readAsDataURL(file);
   };
 
@@ -72,9 +67,7 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
     if (currentStep > 1) setCurrentStep((s) => s - 1);
   };
 
-  const handleSkip = () => {
-    onSkip();
-  };
+  const handleSkip = () => onSkip();
 
   const handleComplete = () => {
     if (!name.trim() || !email.trim()) {
@@ -82,19 +75,25 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
       return;
     }
 
+    // ✅ IMPORTANT: Onboarding must NOT overwrite bio.
+    // We merge ...user first to preserve any Clare-generated bio.
     const next: UserType = {
       ...user,
       name: name.trim(),
       email: email.trim(),
+
       studentId: studentId.trim() || undefined,
       department: department.trim() || undefined,
       yearLevel: yearLevel || undefined,
       major: major.trim() || undefined,
-      bio: (bio ?? "").slice(0, 200) || undefined,
+
       learningStyle: learningStyle || undefined,
       learningPace: learningPace || undefined,
+
       avatarUrl: photoPreview || undefined,
+
       onboardingCompleted: true,
+      // ❌ do NOT set bio here
     };
 
     onComplete(next);
@@ -195,27 +194,6 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
       case 3:
         return (
           <div className="space-y-4">
-            <h3 className="text-lg font-medium">About You</h3>
-            <p className="text-sm text-muted-foreground">Share a brief introduction about yourself</p>
-
-            <div className="space-y-2">
-              <Label htmlFor="onboarding-bio">Bio</Label>
-              <Textarea
-                id="onboarding-bio"
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                placeholder="Tell us about yourself..."
-                className="min-h-[120px] resize-none"
-                maxLength={200}
-              />
-              <p className="text-xs text-muted-foreground">Brief description for your profile. Max 200 characters.</p>
-            </div>
-          </div>
-        );
-
-      case 4:
-        return (
-          <div className="space-y-4">
             <h3 className="text-lg font-medium">Learning Preferences</h3>
             <p className="text-sm text-muted-foreground">Help us personalize your learning experience</p>
 
@@ -252,7 +230,7 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
           </div>
         );
 
-      case 5:
+      case 4:
         return (
           <div className="space-y-4">
             <h3 className="text-lg font-medium">Profile Picture</h3>
@@ -307,7 +285,7 @@ export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
               </p>
             </div>
 
-            {/* Progress */}
+            {/* Progress indicator */}
             <div className="flex gap-1">
               {Array.from({ length: TOTAL_STEPS }).map((_, index) => (
                 <div
