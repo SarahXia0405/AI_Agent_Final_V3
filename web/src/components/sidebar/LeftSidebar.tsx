@@ -343,18 +343,15 @@ export function LeftSidebar(props: Props) {
       <div className="flex-shrink-0">
         {/* Welcome */}
         {/* Welcome */}
-        <div className="px-4 py-10">
-          <div className="text-[48px] font-semibold leading-[1.15]">
-            Welcome, {displayName}!
-          </div>
-        </div>
+//        <div className="px-4 py-10">
+//          <div className="text-[48px] font-semibold leading-[1.15]">
+//             Welcome, {displayName}!
+//           </div>
+//         </div>
 
-
-
-
-        <div className="mt-2 mb-4">
-          <Divider />
-        </div>
+//         <div className="mt-2 mb-4">
+//           <Divider />
+//         </div>
 
         {/* Course + Group */}
         <div className="px-4 pt-5 pb-6 space-y-4">
