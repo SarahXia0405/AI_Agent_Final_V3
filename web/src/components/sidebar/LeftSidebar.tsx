@@ -342,9 +342,13 @@ export function LeftSidebar(props: Props) {
       {/* ================= TOP (non-scroll) ================= */}
       <div className="flex-shrink-0">
         {/* Welcome */}
-        <div className="px-4 pt-6 pb-5">
-          <div className="text-[54px] leading-tight font-semibold">Welcome, {displayName}!</div>
+        {/* Welcome */}
+        <div className="px-4 py-10">
+          <div className="text-[48px] font-semibold leading-[1.15]">
+            Welcome, {displayName}!
+          </div>
         </div>
+
 
 
 
