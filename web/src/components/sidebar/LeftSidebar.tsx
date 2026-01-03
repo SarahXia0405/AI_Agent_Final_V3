@@ -342,13 +342,22 @@ export function LeftSidebar(props: Props) {
       {/* ================= TOP (non-scroll) ================= */}
       <div className="flex-shrink-0">
         {/* Welcome */}
-        <div className="px-4 h-[180px] flex items-center">
-          <div className="text-[80px] leading-[1.1] font-semibold tracking-tight">
-            Welcome, {displayName}!
+        {/* Welcome */}
+        <div className="px-4 h-[140px] flex items-center">
+          <div className="flex items-center gap-4">
+            {/* Welcome icon */}
+            <div className="flex-shrink-0">
+              <div className="w-12 h-12 rounded-full border border-border flex items-center justify-center">
+                <GraduationCap className="w-6 h-6 text-muted-foreground" />
+              </div>
+            </div>
+        
+            {/* Welcome text */}
+            <div className="text-[44px] leading-[1.05] font-semibold tracking-tight">
+              Welcome, {displayName}!
+            </div>
           </div>
-        </div>
-
- 
+        </div> 
 
         <div className="mt-2 mb-4">
           <Divider />
