@@ -25,6 +25,17 @@ import {
   energyPct,
 } from "./lib/reviewStar";
 
+
+export type MessageAttachmentKind = "pdf" | "ppt" | "doc" | "image" | "other";
+
+export interface MessageAttachment {
+  name: string;
+  kind: MessageAttachmentKind;
+  size: number;
+  // 这两个只是展示用，不影响后端
+  fileType?: FileType; // syllabus / lecture-slides / ...
+}
+
 export interface Message {
   id: string;
   role: "user" | "assistant";
@@ -33,6 +44,10 @@ export interface Message {
   references?: string[];
   sender?: GroupMember;
   showNextButton?: boolean;
+
+  // ✅ NEW: show files “with” the user message (metadata only)
+  attachments?: MessageAttachment[];
+
   questionData?: {
     type: "multiple-choice" | "fill-in-blank" | "open-ended";
     question: string;
@@ -42,6 +57,8 @@ export interface Message {
     sampleAnswer?: string;
   };
 }
+
+
 
 export interface User {
   // required identity
@@ -655,12 +672,36 @@ function App() {
       ? content
       : `📎 Sent ${fileNames.length} file(s)\n${fileNames.map((n) => `- ${n}`).join("\n")}`;
 
+    // ✅ snapshot attachments at send-time 
+    const attachmentsSnapshot: MessageAttachment[] =
+      uploadedFiles.map((uf) => {
+        const lower = uf.file.name.toLowerCase();
+        const kind: MessageAttachmentKind =
+          lower.endsWith(".pdf")
+            ? "pdf"
+            : lower.endsWith(".ppt") || lower.endsWith(".pptx")
+            ? "ppt"
+            : lower.endsWith(".doc") || lower.endsWith(".docx")
+            ? "doc"
+            : [".jpg", ".jpeg", ".png", ".gif", ".webp"].some((e) => lower.endsWith(e))
+            ? "image"
+            : "other";
+    
+        return {
+          name: uf.file.name,
+          size: uf.file.size,
+          kind,
+          fileType: uf.type,
+        };
+      });
+    
     const userMessage: Message = {
       id: Date.now().toString(),
       role: "user",
       content: userVisibleContent,
       timestamp: new Date(),
       sender,
+      attachments: attachmentsSnapshot.length ? attachmentsSnapshot : undefined,
     };
 
     if (chatMode === "ask") setAskMessages((prev) => [...prev, userMessage]);
