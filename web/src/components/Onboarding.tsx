@@ -1,327 +1,266 @@
-import React, { useRef, useState } from "react";
+// web/src/components/Onboarding.tsx
+import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
-import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
-import type { User as UserType } from "../App";
+import { Textarea } from "./ui/textarea";
 import { toast } from "sonner";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import type { User } from "../App";
+
+type InitStatus = "idle" | "checking" | "not_needed" | "asking" | "submitting" | "done";
+
+type InitQ = {
+  id: string;
+  title: string;
+  placeholder?: string;
+};
+
+const INIT_QUESTIONS: InitQ[] = [
+  {
+    id: "course_goal",
+    title: "What’s the single most important outcome you want from this course?",
+    placeholder: "e.g., understand LLM basics, build a project, prep for an exam, apply to work…",
+  },
+  {
+    id: "background",
+    title: "What’s your current background (major, job, or anything relevant)?",
+    placeholder: "One sentence is totally fine.",
+  },
+  {
+    id: "ai_experience",
+    title: "Have you worked with AI/LLMs before? If yes, at what level?",
+    placeholder: "e.g., none / used ChatGPT / built small projects / research…",
+  },
+  {
+    id: "python_level",
+    title: "How comfortable are you with Python? (Beginner / Intermediate / Advanced)",
+    placeholder: "Type one: Beginner / Intermediate / Advanced",
+  },
+  {
+    id: "preferred_format",
+    title: "What helps you learn best? (You can list multiple, separated by commas)",
+    placeholder: "Step-by-step, examples, visuals, concise answers, Socratic questions…",
+  },
+  {
+    id: "pace",
+    title: "What pace do you prefer from me? (Fast / Steady / Very detailed)",
+    placeholder: "Type one: Fast / Steady / Very detailed",
+  },
+  {
+    id: "biggest_pain",
+    title: "Where do you typically get stuck when learning technical topics?",
+    placeholder: "Concepts, tools, task breakdown, math, confidence, time management…",
+  },
+  {
+    id: "support_pref",
+    title: "When you’re unsure, how should I support you?",
+    placeholder: "Hints first / guided questions / direct answer / ask then answer…",
+  },
+];
 
 interface OnboardingProps {
-  user: UserType;
-  onComplete: (user: UserType) => void;
+  user: User;
+  onComplete: (updatedUser: User) => void;
   onSkip: () => void;
 }
 
-// ✅ Bio step removed. Total steps: 4
-const TOTAL_STEPS = 4;
-
 export function Onboarding({ user, onComplete, onSkip }: OnboardingProps) {
-  const [currentStep, setCurrentStep] = useState(1);
+  const [status, setStatus] = useState<InitStatus>("checking");
+  const [step, setStep] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [input, setInput] = useState("");
+  const [generatedBio, setGeneratedBio] = useState("");
 
-  // Step 1: Basic
-  const [name, setName] = useState(user.name ?? "");
-  const [email, setEmail] = useState(user.email ?? "");
+  const currentQ = useMemo(() => INIT_QUESTIONS[step], [step]);
 
-  // Step 2: Academic
-  const [studentId, setStudentId] = useState(user.studentId ?? "");
-  const [department, setDepartment] = useState(user.department ?? "");
-  const [yearLevel, setYearLevel] = useState(user.yearLevel ?? "");
-  const [major, setMajor] = useState(user.major ?? "");
+  // 1) Check backend status: do we need init?
+  useEffect(() => {
+    let cancelled = false;
 
-  // Step 3: Preferences (controlled, not defaultValue-only)
-  const [learningStyle, setLearningStyle] = useState(user.learningStyle ?? "visual");
-  const [learningPace, setLearningPace] = useState(user.learningPace ?? "moderate");
+    (async () => {
+      try {
+        setStatus("checking");
+        const r = await fetch(`/api/profile/status?user_id=${encodeURIComponent(user.email)}`);
+        if (!r.ok) throw new Error("status check failed");
+        const j = await r.json();
+        if (cancelled) return;
 
-  // Step 4: Photo
-  const [photoPreview, setPhotoPreview] = useState<string | null>(user.avatarUrl ?? null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+        if (j?.need_init) {
+          setStatus("asking");
+          setStep(0);
+          setAnswers({});
+          setInput("");
+          setGeneratedBio("");
+        } else {
+          setStatus("not_needed");
+        }
+      } catch {
+        // 如果 status 拉取失败：为了不挡 onboarding，默认不需要 init
+        if (!cancelled) setStatus("not_needed");
+      }
+    })();
 
-  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select an image file");
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error("File size must be less than 2MB");
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = (ev) => setPhotoPreview(ev.target?.result as string);
-    reader.readAsDataURL(file);
-  };
-
-  const handleChangePhotoClick = () => fileInputRef.current?.click();
-
-  const handleNext = () => {
-    if (currentStep < TOTAL_STEPS) setCurrentStep((s) => s + 1);
-    else handleComplete();
-  };
-
-  const handlePrevious = () => {
-    if (currentStep > 1) setCurrentStep((s) => s - 1);
-  };
-
-  const handleSkip = () => onSkip();
-
-  const handleComplete = () => {
-    if (!name.trim() || !email.trim()) {
-      toast.error("Please fill in all required fields");
-      return;
-    }
-
-    // ✅ IMPORTANT: Onboarding must NOT overwrite bio.
-    // We merge ...user first to preserve any Clare-generated bio.
-    const next: UserType = {
-      ...user,
-      name: name.trim(),
-      email: email.trim(),
-
-      studentId: studentId.trim() || undefined,
-      department: department.trim() || undefined,
-      yearLevel: yearLevel || undefined,
-      major: major.trim() || undefined,
-
-      learningStyle: learningStyle || undefined,
-      learningPace: learningPace || undefined,
-
-      avatarUrl: photoPreview || undefined,
-
-      onboardingCompleted: true,
-      // ❌ do NOT set bio here
+    return () => {
+      cancelled = true;
     };
+  }, [user.email]);
 
-    onComplete(next);
-    toast.success("Profile setup completed!");
+  // 2) If not needed, just complete onboarding immediately (keep existing behavior)
+  useEffect(() => {
+    if (status !== "not_needed") return;
+
+    // 这里不强行自动完成也可以；但你的 App 逻辑是 onboarding 不完成就进不去主界面
+    // 所以 not_needed -> 直接结束 onboarding
+    onComplete({ ...user, onboardingCompleted: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
+
+  const handleSkipBio = async () => {
+    // optional: dismiss for 7 days
+    try {
+      await fetch("/api/profile/dismiss", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: user.email, days: 7 }),
+      });
+    } catch {
+      // ignore
+    }
+
+    // allow user to continue onboarding anyway
+    onComplete({ ...user, onboardingCompleted: true });
   };
 
-  const renderStepContent = () => {
-    switch (currentStep) {
-      case 1:
-        return (
-          <div className="space-y-4">
-            <h3 className="text-lg font-medium">Basic Information</h3>
-            <p className="text-sm text-muted-foreground">Let's start with your basic information</p>
+  const handleNext = async () => {
+    if (status !== "asking") return;
 
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="onboarding-name">Full Name *</Label>
-                <Input
-                  id="onboarding-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Enter your full name"
-                />
-              </div>
+    const text = input.trim();
+    if (!text) return;
 
-              <div className="space-y-2">
-                <Label htmlFor="onboarding-email">Email *</Label>
-                <Input
-                  id="onboarding-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email"
-                />
-              </div>
-            </div>
-          </div>
-        );
+    const q = INIT_QUESTIONS[step];
+    const nextAnswers = { ...answers, [q.id]: text };
 
-      case 2:
-        return (
-          <div className="space-y-4">
-            <h3 className="text-lg font-medium">Academic Background</h3>
-            <p className="text-sm text-muted-foreground">Tell us about your academic information</p>
+    setAnswers(nextAnswers);
+    setInput("");
 
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="onboarding-student-id">Student ID</Label>
-                <Input
-                  id="onboarding-student-id"
-                  value={studentId}
-                  onChange={(e) => setStudentId(e.target.value)}
-                  placeholder="Enter your student ID"
-                />
-              </div>
+    const nextStep = step + 1;
 
-              <div className="space-y-2">
-                <Label htmlFor="onboarding-department">Department</Label>
-                <Input
-                  id="onboarding-department"
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  placeholder="Enter your department"
-                />
-              </div>
+    if (nextStep < INIT_QUESTIONS.length) {
+      setStep(nextStep);
+      return;
+    }
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="onboarding-year">Year Level</Label>
-                  <Select value={yearLevel} onValueChange={setYearLevel}>
-                    <SelectTrigger id="onboarding-year">
-                      <SelectValue placeholder="Select year level" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="1st Year">1st Year</SelectItem>
-                      <SelectItem value="2nd Year">2nd Year</SelectItem>
-                      <SelectItem value="3rd Year">3rd Year</SelectItem>
-                      <SelectItem value="4th Year">4th Year</SelectItem>
-                      <SelectItem value="Graduate">Graduate</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+    // last question -> submit
+    setStatus("submitting");
+    try {
+      const r = await fetch("/api/profile/init_submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user_id: user.email,
+          answers: nextAnswers,
+          language_preference: "English",
+        }),
+      });
 
-                <div className="space-y-2">
-                  <Label htmlFor="onboarding-major">Major</Label>
-                  <Input
-                    id="onboarding-major"
-                    value={major}
-                    onChange={(e) => setMajor(e.target.value)}
-                    placeholder="Enter your major"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        );
+      if (!r.ok) throw new Error("init_submit failed");
+      const j = await r.json();
 
-      case 3:
-        return (
-          <div className="space-y-4">
-            <h3 className="text-lg font-medium">Learning Preferences</h3>
-            <p className="text-sm text-muted-foreground">Help us personalize your learning experience</p>
+      const bio = (j?.bio || "").toString();
+      setGeneratedBio(bio);
+      setStatus("done");
 
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="onboarding-learning-style">Preferred Learning Style</Label>
-                <Select value={learningStyle} onValueChange={setLearningStyle}>
-                  <SelectTrigger id="onboarding-learning-style">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="visual">Visual</SelectItem>
-                    <SelectItem value="auditory">Auditory</SelectItem>
-                    <SelectItem value="reading">Reading/Writing</SelectItem>
-                    <SelectItem value="kinesthetic">Kinesthetic</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="onboarding-pace">Learning Pace</Label>
-                <Select value={learningPace} onValueChange={setLearningPace}>
-                  <SelectTrigger id="onboarding-pace">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="slow">Slow & Steady</SelectItem>
-                    <SelectItem value="moderate">Moderate</SelectItem>
-                    <SelectItem value="fast">Fast-paced</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </div>
-        );
-
-      case 4:
-        return (
-          <div className="space-y-4">
-            <h3 className="text-lg font-medium">Profile Picture</h3>
-            <p className="text-sm text-muted-foreground">Upload a photo to personalize your profile (optional)</p>
-
-            <div className="flex items-center gap-4">
-              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-red-500 to-orange-500 flex items-center justify-center text-white text-3xl overflow-hidden">
-                {photoPreview ? (
-                  <img src={photoPreview} alt="Profile" className="w-full h-full object-cover" />
-                ) : (
-                  (name?.charAt(0) || "U").toUpperCase()
-                )}
-              </div>
-
-              <div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/gif,image/webp"
-                  onChange={handlePhotoSelect}
-                  className="hidden"
-                />
-                <Button variant="outline" size="sm" onClick={handleChangePhotoClick}>
-                  Change Photo
-                </Button>
-                <p className="text-xs text-muted-foreground mt-1">JPG, PNG or GIF. Max size 2MB</p>
-              </div>
-            </div>
-          </div>
-        );
-
-      default:
-        return null;
+      // finish onboarding, and persist bio into user
+      onComplete({
+        ...user,
+        bio,
+        onboardingCompleted: true,
+      });
+    } catch (e: any) {
+      toast.error("Sorry — I couldn’t generate your Bio. Please try again.");
+      setStatus("asking");
     }
   };
 
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onSkip(); }}>
-      <DialogContent
-        className="sm:max-w-lg p-0 gap-0 max-h-[90vh] overflow-hidden"
-        style={{ zIndex: 1001 }}
-        overlayClassName="!inset-0 !z-[99]"
-        overlayStyle={{ top: 0, left: 0, right: 0, bottom: 0, zIndex: 99, position: "fixed" }}
-      >
-        <div className="flex flex-col max-h-[90vh]">
-          {/* Header */}
-          <div className="border-b border-border p-4 flex items-center justify-between flex-shrink-0">
-            <div className="flex-1">
-              <DialogTitle className="text-xl font-medium">Welcome! Let's set up your profile</DialogTitle>
-              <p className="text-sm text-muted-foreground mt-1">
-                Step {currentStep} of {TOTAL_STEPS}
-              </p>
-            </div>
-
-            {/* Progress indicator */}
-            <div className="flex gap-1">
-              {Array.from({ length: TOTAL_STEPS }).map((_, index) => (
-                <div
-                  key={index}
-                  className={`h-2 w-2 rounded-full transition-colors ${index + 1 <= currentStep ? "bg-primary" : "bg-muted"}`}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Content */}
-          <div className="p-6 overflow-y-auto flex-1">{renderStepContent()}</div>
-
-          {/* Footer */}
-          <div className="border-t border-border p-4 flex justify-between gap-2 flex-shrink-0">
-            <div className="flex gap-2">
-              {currentStep > 1 && (
-                <Button variant="outline" onClick={handlePrevious}>
-                  <ChevronLeft className="h-4 w-4 mr-1" />
-                  Previous
-                </Button>
-              )}
-            </div>
-
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={handleSkip}>
-                Skip all
-              </Button>
-              <Button onClick={handleNext}>
-                {currentStep === TOTAL_STEPS ? "Complete" : "Next Step"}
-                {currentStep < TOTAL_STEPS && <ChevronRight className="h-4 w-4 ml-1" />}
-              </Button>
-            </div>
+  // If checking/not_needed, we don’t render heavy UI.
+  if (status === "checking" || status === "not_needed") {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center bg-background">
+        <div className="w-full max-w-lg px-6 py-8 rounded-2xl border bg-card">
+          <div className="text-lg font-semibold">Setting up your workspace…</div>
+          <div className="text-sm text-muted-foreground mt-2">
+            One moment while we prepare your personalized experience.
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    );
+  }
+
+  // Main onboarding step: Bio questions
+  return (
+    <div className="min-h-screen w-full flex items-center justify-center bg-background">
+      <div className="w-full max-w-2xl px-6 py-8 rounded-2xl border bg-card">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <div className="text-xl font-semibold">Quick intro to personalize Clare</div>
+            <div className="text-sm text-muted-foreground mt-1">
+              Answer a few short questions. We’ll summarize them into your Profile Bio and use it only inside this platform.
+            </div>
+          </div>
+
+          <Button variant="outline" onClick={handleSkipBio} disabled={status === "submitting"}>
+            Skip
+          </Button>
+        </div>
+
+        <div className="mt-6 rounded-xl border bg-muted/30 p-4">
+          <div className="text-sm font-medium">{currentQ?.title}</div>
+          <div className="text-xs text-muted-foreground mt-1">
+            {currentQ?.placeholder || "Type your answer below."}
+          </div>
+          <div className="text-xs text-muted-foreground mt-2">
+            Question {step + 1} of {INIT_QUESTIONS.length}
+          </div>
+
+          <Textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Type your answer here..."
+            className="mt-3 min-h-[90px]"
+            disabled={status === "submitting"}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                handleNext();
+              }
+            }}
+          />
+
+          <div className="mt-3 flex justify-end gap-2">
+            <Button
+              onClick={handleNext}
+              disabled={status === "submitting" || !input.trim()}
+            >
+              {step === INIT_QUESTIONS.length - 1 ? (status === "submitting" ? "Saving…" : "Finish") : "Next"}
+            </Button>
+          </div>
+        </div>
+
+        {status === "submitting" && (
+          <div className="mt-4 text-sm text-muted-foreground">
+            Generating your Profile Bio…
+          </div>
+        )}
+
+        {/* In practice, onComplete() already exits onboarding.
+            This is just a safety UI fallback if your app keeps it visible. */}
+        {status === "done" && generatedBio && (
+          <div className="mt-6 rounded-xl border bg-background p-4">
+            <div className="text-sm font-medium">Saved to your Profile Bio</div>
+            <div className="text-sm text-muted-foreground mt-2 whitespace-pre-wrap">
+              {generatedBio}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
