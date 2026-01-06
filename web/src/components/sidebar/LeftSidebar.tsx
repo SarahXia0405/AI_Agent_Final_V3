@@ -195,7 +195,7 @@ export function LeftSidebar(props: Props) {
   // --------- Demo group mapping (My Space only) ---------
   const demoGroupMap: Record<string, { name: string; no: number }> = useMemo(
     () => ({
-      "Introduction to AI": { name: "My Space", no: 1 },
+      "Introduction to AI": { name: "YYYYY", no: 1 },
       "Machine Learning": { name: "Study Sprint", no: 3 },
       "Data Visualization": { name: "Design Lab", no: 2 },
     }),
