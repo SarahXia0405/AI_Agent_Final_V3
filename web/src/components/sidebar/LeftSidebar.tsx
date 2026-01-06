@@ -7,6 +7,7 @@ import { Badge } from "../ui/badge";
 import { SavedChatSection } from "./SavedChatSection";
 
 import { MailPlus, Users, GraduationCap } from "lucide-react";
+
 import { toast } from "sonner";
 
 import {
@@ -106,22 +107,23 @@ function toIntOrFallback(v: any, fb: number) {
 }
 
 /**
- * Important:
- * - The "pencil" you see near Group Name can be coming from DATA (workspace/group name string),
- *   not from lucide icons. This sanitizes display text only.
+ * Hard-stop sanitizer to prevent any "pencil/edit" artifacts
+ * from appearing in the Group Name area due to backend-provided strings.
  */
-function sanitizeGroupDisplayName(v: any) {
-  const s = String(v ?? "");
-  // Remove common pencil/pen emoji variants (safe no-op if none)
-  return s
-    .replaceAll("✏️", "")
-    .replaceAll("✏", "")
-    .replaceAll("🖊️", "")
-    .replaceAll("🖊", "")
-    .replaceAll("🖋️", "")
-    .replaceAll("🖋", "")
-    .replace(/\(\s*✏️?\s*\)/g, "")
-    .trim();
+function sanitizeGroupLabel(v: any, fallback: string) {
+  let s = String(v ?? "").trim();
+  if (!s) return fallback;
+
+  // Remove known "edit" text patterns (case-insensitive)
+  s = s.replace(/\b(edit|rename|pencil)\b/gi, "").trim();
+
+  // Remove common emoji pencil and variants
+  s = s.replace(/✏️|✏/g, "").trim();
+
+  // Collapse excessive whitespace
+  s = s.replace(/\s{2,}/g, " ").trim();
+
+  return s || fallback;
 }
 
 export function LeftSidebar(props: Props) {
@@ -193,20 +195,32 @@ export function LeftSidebar(props: Props) {
   }, [availableCourses, currentWorkspace, selectedCourse]);
 
   const courseName = useMemo(() => {
-    return sanitizeGroupDisplayName((courseInfo as any)?.name ?? (selectedCourse || "Course"));
+    return (courseInfo as any)?.name ?? (selectedCourse || "Course");
   }, [courseInfo, selectedCourse]);
 
   // --------- Group fields ---------
-  const wsGroupNo = useMemo(() => {
+  const wsGroupNoRaw = useMemo(() => {
     const ws: any = currentWorkspace as any;
     return ws?.groupNo ?? ws?.groupNumber ?? ws?.groupIndex ?? ws?.group_id ?? ws?.groupId ?? 1;
   }, [currentWorkspace]);
 
-  const wsGroupName = useMemo(() => {
+  const wsGroupNameRaw = useMemo(() => {
     const ws: any = currentWorkspace as any;
-    const raw = pickAny(ws, ["groupName", "name", "title"]) || "My Group";
-    return sanitizeGroupDisplayName(raw);
+    // If backend sends name/title containing ✏️ etc, we sanitize later before display
+    return pickAny(ws, ["groupName", "name", "title"]) || "My Group";
   }, [currentWorkspace]);
+
+  const memberCount = (groupMembers || []).length;
+
+  // ✅ Final display values (sanitized)
+  const groupName = useMemo(
+    () => sanitizeGroupLabel(wsGroupNameRaw, "My Group"),
+    [wsGroupNameRaw]
+  );
+  const groupNo = useMemo(
+    () => toIntOrFallback(wsGroupNoRaw, 1),
+    [wsGroupNoRaw]
+  );
 
   // --------- Demo group mapping (My Space only) ---------
   const demoGroupMap: Record<string, { name: string; no: number }> = useMemo(
@@ -222,15 +236,10 @@ export function LeftSidebar(props: Props) {
     const hit = demoGroupMap[courseName];
     if (hit) return hit;
     return {
-      name: wsGroupName || "My Group",
-      no: toIntOrFallback(wsGroupNo, 1),
+      name: sanitizeGroupLabel(wsGroupNameRaw, "My Group"),
+      no: toIntOrFallback(wsGroupNoRaw, 1),
     };
-  }, [demoGroupMap, courseName, wsGroupName, wsGroupNo]);
-
-  const memberCount = (groupMembers || []).length;
-
-  const groupName = useMemo(() => wsGroupName || "My Group", [wsGroupName]);
-  const groupNo = useMemo(() => toIntOrFallback(wsGroupNo, 1), [wsGroupNo]);
+  }, [demoGroupMap, courseName, wsGroupNameRaw, wsGroupNoRaw]);
 
   // Invite dialog state
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -247,10 +256,10 @@ export function LeftSidebar(props: Props) {
   };
 
   // --------- Contacts ---------
-  const instructorName = sanitizeGroupDisplayName((courseInfo as any)?.instructor?.name ?? "N/A");
+  const instructorName = (courseInfo as any)?.instructor?.name ?? "N/A";
   const instructorEmail = String((courseInfo as any)?.instructor?.email ?? "").trim();
 
-  const taName = sanitizeGroupDisplayName((courseInfo as any)?.teachingAssistant?.name ?? "N/A");
+  const taName = (courseInfo as any)?.teachingAssistant?.name ?? "N/A";
   const taEmail = String((courseInfo as any)?.teachingAssistant?.email ?? "").trim();
 
   return (
@@ -263,7 +272,7 @@ export function LeftSidebar(props: Props) {
 
         {/* Course + Group */}
         <div className="px-4 pt-5 pb-6 space-y-4">
-          {/* Course row with icon */}
+          {/* Course row */}
           <div className="flex items-start gap-3">
             <div className="w-6 flex items-start justify-center flex-shrink-0 pt-[2px]">
               <GraduationCap className="w-5 h-5 text-muted-foreground" />
@@ -271,13 +280,13 @@ export function LeftSidebar(props: Props) {
             <div className="text-[22px] leading-snug font-semibold truncate">{courseName}</div>
           </div>
 
-          {/* ===== My Space ===== */}
+          {/* ===== My Space (beautified) ===== */}
           {!isTeamSpace ? (
             <div className="space-y-2">
               <div className="flex items-center justify-between text-[15px]">
                 <span className="text-muted-foreground">Group Name:</span>
                 <span className="font-semibold truncate max-w-[60%] text-right">
-                  {sanitizeGroupDisplayName(demoGroup.name)}
+                  {demoGroup.name}
                 </span>
               </div>
               <div className="flex items-center justify-between text-[15px]">
@@ -286,10 +295,10 @@ export function LeftSidebar(props: Props) {
               </div>
             </div>
           ) : (
-            /* ===== Team/Group ===== */
+            /* ===== Team/Group (no pencil in group name area) ===== */
             <div className="rounded-2xl border bg-background overflow-hidden">
               <div className="px-4 pt-4 pb-3 space-y-3">
-                {/* Line 1: group name (read-only, NO pencil) */}
+                {/* Line 1: group name (read-only) */}
                 <div className="flex items-center gap-2">
                   <div className="text-[18px] font-semibold truncate">{groupName}</div>
                 </div>
@@ -318,7 +327,7 @@ export function LeftSidebar(props: Props) {
               <div className="px-3 pb-3 space-y-2">
                 {(groupMembers || []).map((member) => {
                   const isAI = !!(member as any).isAI;
-                  const name = sanitizeGroupDisplayName(String((member as any).name || ""));
+                  const name = String((member as any).name || "");
                   const email = String((member as any).email || "");
                   const initials = name
                     ? name
@@ -463,4 +472,3 @@ export function LeftSidebar(props: Props) {
     </div>
   );
 }
-
