@@ -8,26 +8,53 @@ pinned: false
 license: mit
 ---
 
-# Hanbridge Clare Assistant – Product Version
+# Hanbridge Clare Assistant — Product Version
 
-This Space hosts **Clare**, an AI-powered personalized learning assistant for Hanbridge University.
+This repository hosts **Clare**, an AI-powered personalized learning assistant designed for **Hanbridge University**.  
+Clare supports contextual Q&A, course-aware assistance, and adaptive student guidance through a Retrieval-Augmented Generation (RAG) pipeline.
 
-## Architecture Overview
+🚀 **Live Demo (Hugging Face Space):**  
+https://huggingface.co/spaces/SarahXia0405/AI_Agent_Final_V3
 
-- **Frontend**: React + Vite (exported from Figma design)
-- **Backend**: FastAPI (Python)
-- **LLM Orchestration**: OpenAI + LangChain
-- **Observability**: LangSmith
-- **Deployment**: Hugging Face Docker Space
+---
 
+## ✨ Key Capabilities
 
+- 📚 **Course-aware Q&A** via RAG over structured academic content
+- 🧠 **LLM orchestration** with multi-step reasoning and tool calling
+- 🧩 Modular backend design for easy extension (new courses, new tools)
+- 🎓 Product-style UI aligned with real university LMS workflows
 
-```
-📦 project/
- ├── app.py
- ├── config.py
- ├── clare_core.py
- ├── rag_engine.py   ← 负责 RAG
- └── requirements.txt
+---
 
-```
+## 🏗️ System Architecture
+
+### Frontend
+- **Framework**: React + Vite
+- **Design Source**: Exported and adapted from Figma product mockups
+- **Responsibilities**:
+  - Chat interface
+  - Course/module selection
+  - User onboarding & profile context
+
+### Backend
+- **Framework**: FastAPI (Python)
+- **Core Responsibilities**:
+  - Chat orchestration
+  - RAG retrieval and prompt assembly
+  - LLM API routing
+  - Session and workspace context handling
+
+### AI / LLM Layer
+- **Models**: OpenAI GPT series
+- **Orchestration**: LangChain
+- **Observability**: LangSmith (prompt traces, tool calls, latency)
+
+### Deployment
+- **Platform**: Hugging Face Spaces
+- **Runtime**: Docker-based Space
+
+---
+
+## 📂 Project Structure
+
